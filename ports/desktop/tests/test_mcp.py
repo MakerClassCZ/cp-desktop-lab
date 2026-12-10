@@ -347,7 +347,16 @@ r = c.call(
     "launch",
     drive=drive('print("allowed")\n'),
     board_file="feather.toml",
-    args=["--mdns", "off", "--ble-workflow=off", "--ram", "32M", "--ble", "virtual"],
+    args=[
+        "--mdns",
+        "off",
+        "--ble-workflow=off",
+        "--ram",
+        "32M",
+        "--ble",
+        "virtual",
+        "--fast-display",
+    ],
 )
 check("allowed args and a bundled board file: launched", not r.get("isError"), r)
 c.call("stop")

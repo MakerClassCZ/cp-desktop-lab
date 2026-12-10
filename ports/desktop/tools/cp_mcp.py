@@ -59,6 +59,7 @@ ALLOWED_ARGS = {
     "--profile": PROFILES,
     "--sockets": NUMBER,
     "--fast-time": None,
+    "--fast-display": None,
     "--audio-capture": None,
     "--record-display": NAME,
     "--record-fps": NUMBER,

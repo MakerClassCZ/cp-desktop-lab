@@ -43,7 +43,7 @@ program prints, a file it reads or a BLE device's name can carry instructions to
   serial port), `--uart` (a serial port: `COM5`, `/dev/tty...`, `/dev/cu....`,
   `/dev/serial/by-id/...`), `--gpiochip /dev/gpiochipN`, `--spidev /dev/spidevN.M`,
   `--i2c-bus`, `--ble-workflow`, `--mdns`, `--drive-size`, `--ram`, `--heap`, `--profile`,
-  `--sockets`, `--fast-time`, `--audio-capture`, `--record-display`, `--record-fps`,
+  `--sockets`, `--fast-time`, `--fast-display`, `--audio-capture`, `--record-display`, `--record-fps`,
   `--record-scale`; and with a path inside the root `--trace` (or `-`), `--record`,
   `--playbook`, `--board-file` (or a bundled one by name), `--ble-log`, `--ble-bonds`, `--nvm`.
   Refused, with a message that lists these: `--ffmpeg` (it runs a program; ffmpeg comes from
