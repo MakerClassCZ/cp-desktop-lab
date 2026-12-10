@@ -24,6 +24,7 @@
 #include "supervisor/shared/tick.h"
 #include "supervisor/workflow.h"
 
+#include "desktop_pins.h"
 #include "desktop_port.h"
 #include "record.h"
 
@@ -165,6 +166,8 @@ void desktop_wait_for_interrupt(int timeout_ms) {
 }
 
 void port_idle_until_interrupt(void) {
+    // A pin set before a sleep is set before it on a bridge too.
+    desktop_pin_backend_flush(true);
     uint64_t deadline = _fast_deadline_ns;
     _fast_deadline_ns = 0;
     // A time the lab itself waits for comes first, even when the program waits for nothing.

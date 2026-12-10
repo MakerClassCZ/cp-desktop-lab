@@ -319,22 +319,23 @@ def fake_fast_display():
             "import board, busio, digitalio, time\n"
             "spi = busio.SPI(board.GP18, MOSI=board.GP19)\nwhile not spi.try_lock():\n    pass\n"
             "d = digitalio.DigitalInOut(board.GP2)\nd.switch_to_output(False)\n"
-            "spi.write(bytes(600))\nd.value = True\ntime.sleep(0.4)\nd.value = False\nprint('done')\n",
+            "spi.write(bytes(600))\nd.value = True\ntime.sleep(0.001)\nd.value = False\n"
+            "time.sleep(0.4)\nd.value = True\nprint('done')\n",
             "done",
             args=args,
         )
         time.sleep(0.3)
-        at = []
-        for (c, p), t in zip(f.requests, f.request_at):
+        at = []  # (when, which request) of each write of GP2
+        for k, ((c, p), t) in enumerate(zip(f.requests, f.request_at)):
             if c == pb.GPIO_WRITE and p[:1] == b"\x02":
-                at.append(t)
+                at.append((t, k))
             elif c == pb.SPI_BATCH_Z:
-                at += [t] * zlib.decompress(p[2:], -15).count(bytes([pb.BATCH_PIN, 2]))
-        gap = at[-1] - at[-2] if len(at) >= 2 else 0
+                at += [(t, k)] * zlib.decompress(p[2:], -15).count(bytes([pb.BATCH_PIN, 2]))
+        gap = at[-1][0] - at[-2][0] if len(at) >= 3 else 0
         check(
             "a pin write before a sleep reaches the bridge before it%s (%.2f s apart)"
             % (name, gap),
-            gap > 0.3,
+            gap > 0.3 and at[-3][1] != at[-2][1],
             at,
         )
         f.close()
