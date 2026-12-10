@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+Downloads CP Desktop Lab 1.1.0; works with desktop-v0.9.18 or newer.
+
+- The program it offers to download is the 1.1.0 release (CircuitPython 11.0.0).
+
 ## 0.7.0
 
 Downloads CP Desktop Lab 1.0.0; works with desktop-v0.9.18 or newer.
