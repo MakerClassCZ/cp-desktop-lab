@@ -89,12 +89,31 @@ linux-i386)
 linux-armhf)
     sh "$HERE/tools/bootstrap.sh" --submodules
     # The programs that measure RAM as a board has it, for a Raspberry Pi (32-bit programs also
-    # run on a 64-bit Raspberry Pi OS with the armhf libraries). Cross built.
+    # run on a 64-bit Raspberry Pi OS with armhf's libc). Cross built, with SDL built in and only
+    # its dummy drivers: Debian's armhf SDL brings libraries that don't load with 16 KB pages.
+    SDL=SDL2-2.32.8
+    SDL_MIN="$TOOLS/$SDL-armhf-min"
+    if [ ! -f "$SDL_MIN/lib/libSDL2.a" ]; then
+        mkdir -p "$TOOLS"
+        curl -fsSL -o "$TOOLS/$SDL.tar.gz" "https://github.com/libsdl-org/SDL/releases/download/release-2.32.8/$SDL.tar.gz"
+        echo "0ca83e9c9b31e18288c7ec811108e58bac1f1bb5ec6577ad386830eac51c787e  $TOOLS/$SDL.tar.gz" | sha256sum -c --quiet -
+        tar xzf "$TOOLS/$SDL.tar.gz" -C "$TOOLS"
+        OFF=""
+        for o in X11 WAYLAND KMSDRM OPENGL OPENGLES VULKAN DIRECTFB RPI VIVANTE ALSA PULSEAUDIO PIPEWIRE \
+            JACK SNDIO OSS ESD ARTS NAS DISKAUDIO LIBSAMPLERATE HIDAPI LIBUDEV DBUS IBUS SHARED TEST; do
+            OFF="$OFF -DSDL_$o=OFF"
+        done
+        cmake -S "$TOOLS/$SDL" -B "$TOOLS/$SDL-armhf-build" -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=arm \
+            -DCMAKE_C_COMPILER=arm-linux-gnueabihf-gcc -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$SDL_MIN" \
+            -DSDL_STATIC=ON -DSDL_DUMMYVIDEO=ON -DSDL_DUMMYAUDIO=ON $OFF
+        cmake --build "$TOOLS/$SDL-armhf-build" -j"$JOBS"
+        cmake --install "$TOOLS/$SDL-armhf-build"
+    fi
     M=circuitpython-measure-linux-armhf
     measure_files $M
     for V in 1 samd21; do
         make -C "$HERE" -j"$JOBS" MEASURE=$V BUILD=build-measure-armhf-$V CC=arm-linux-gnueabihf-gcc \
-            SDL_CFLAGS="$(pkg-config --cflags sdl2)" SDL_LIBS="$(pkg-config --libs sdl2)"
+            SDL_CFLAGS="-I$SDL_MIN/include/SDL2 -D_REENTRANT" SDL_LIBS="$SDL_MIN/lib/libSDL2.a -pthread"
         if [ $V = 1 ]; then P=circuitpython-measure; else P=circuitpython-measure-$V; fi
         arm-linux-gnueabihf-strip -o "$OUT/$M/$P" "$HERE/build-measure-armhf-$V/circuitpython"
     done
