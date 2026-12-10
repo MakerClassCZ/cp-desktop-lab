@@ -26,8 +26,8 @@ circuitpython.exe                     # Windows; ./circuitpython on Linux and ma
 ```
 
 `./CIRCUITPY` is created on the first start. On Linux, SDL2 must be installed (`libsdl2-2.0-0`
-on Debian and Ubuntu). The macOS program is not signed by Apple: after unpacking,
-`xattr -dr com.apple.quarantine circuitpython-macos-arm64` once.
+on Debian and Ubuntu). If macOS refuses to open the program (packages from before it was
+signed), run `xattr -dr com.apple.quarantine circuitpython-macos-arm64` once.
 [Getting started](../ports/desktop/docs/getting-started.md) walks through the first program, the
 first sensor and the libraries. The VS Code extension is
 [CP Desktop Lab](https://marketplace.visualstudio.com/items?itemName=makerclass.cp-desktop-lab) in

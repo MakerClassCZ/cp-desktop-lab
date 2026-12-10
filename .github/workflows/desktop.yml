@@ -239,9 +239,42 @@ jobs:
           path: ports/desktop/vscode/*.vsix
           if-no-files-found: error
 
+  sign-macos:
+    # The macOS packages signed with the Developer ID and notarized, in place of the build job's ad
+    # hoc signed ones: on a desktop-v* tag, or run by hand on desktop. The secrets are in the release
+    # environment, which only desktop and the desktop-v* tags reach.
+    if: >-
+      github.repository == 'MakerClassCZ/cp-desktop-lab' && (startsWith(github.ref, 'refs/tags/desktop-v')
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/desktop'))
+    needs: build
+    runs-on: macos-15
+    environment: release
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          show-progress: false
+          fetch-depth: 1
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos-ARM64
+          path: dist
+      - name: Sign and notarize
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_P12_PASSWORD: ${{ secrets.MACOS_CERT_P12_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: sh ports/desktop/tools/ci-sign-macos.sh dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-ARM64
+          path: dist/*.tar.gz
+          overwrite: true
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/desktop-v')
-    needs: [build, test-windows, pico-bridge, vscode]
+    needs: [build, sign-macos, test-windows, pico-bridge, vscode]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -274,7 +307,7 @@ jobs:
           | System | Download |
           | --- | --- |
           | Windows x64 | `circuitpython-windows-x64.zip` |
-          | macOS, Apple silicon | `circuitpython-macos-arm64.tar.gz` (see README.txt in it: xattr) |
+          | macOS, Apple silicon | `circuitpython-macos-arm64.tar.gz` |
           | Linux x86_64, aarch64, i386 | `circuitpython-linux-ARCH.tar.gz` (needs `libsdl2-2.0-0`, for i386 `libsdl2-2.0-0:i386`) |
           | VS Code | `cp-desktop-lab-*.vsix` (Extensions > ... > Install from VSIX) |
           | A Pico as `--board pico` | `pico-bridge-pico.uf2`, `-picow`, `-pico2`, `-pico2w` (a Pico W or Pico 2 W is also a Bluetooth controller) |

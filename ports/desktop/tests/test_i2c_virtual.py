@@ -393,6 +393,7 @@ print("attached", sorted(lab.attached))
     files={"lib/adafruit_mcp9808.py": DRIVER, "lib/adafruit_pca9685.py": DRIVER},
 ) as b:
     seen(b, "attached", 10)
+    seen(b, "\n", 2)  # the rest of its line
     out, said = b.console(since=0)["data"], "".join(b.stderr)
 check(
     "the driver's chip: an MCP9808 at 0x18, a PCA9685 at 0x60",
@@ -491,6 +492,7 @@ print("attached", sorted(lab.attached))
     files={"lib/adafruit_seesaw/__init__.py": "", "lib/adafruit_seesaw/seesaw.py": DRIVER},
 ) as b:
     seen(b, "attached", 10)
+    seen(b, "\n", 2)  # the rest of its line
     out = b.console(since=0)["data"]
 check("a seesaw library at 0x4a gets the rotary encoder", "attached ['ROTARY']" in out, out)
 
@@ -556,6 +558,7 @@ print("attached", sorted(lab.attached))
     files={"lib/adafruit_adxl34x.py": DRIVER},
 ) as b:
     seen(b, "attached", 10)
+    seen(b, "\n", 2)  # the rest of its line
     out, said = b.console(since=0)["data"], "".join(b.stderr)
 check(
     "adafruit_adxl34x at 0x53: the ADXL345, the ADXL375 offered",
@@ -578,6 +581,7 @@ print("attached", sorted(lab.attached))
     },
 ) as b:
     seen(b, "attached", 10)
+    seen(b, "\n", 2)  # the rest of its line
     out, said = b.console(since=0)["data"], "".join(b.stderr)
 check(
     "adafruit_adxl37x at 0x53: the ADXL375",
