@@ -149,6 +149,16 @@ Speed, measured on Windows with an RP2040: a pin write and read take 0.33 ms; a 
 frame over SPI takes about 270 ms (3.7 frames a second). USB carries about 500 KB/s here, which
 sets the frame rate more than the SPI clock does.
 
+`--fast-display` makes a display on the bridge's SPI refresh faster, with the same program:
+displayio sends its areas in bigger pieces, and SPI writes of 256 bytes or more go to the bridge
+compressed when that saves a tenth (display data does: a plain colour, text, tiles). The Pico
+inflates them on both cores while it sends. The pixels and their order are the same, so the
+display cannot tell; a pin the program sets after a write is set after the write's last byte. On a
+PicoPad (RP2040, ST7789 320x240 at 62.5 MHz), Windows: a full displayio refresh 385 ms without, 45
+ms with it; picowing (picogame) 19.5 frames a second without, 69 with it. It needs bridge
+firmware newer than 1.0 (its HELLO says SPI_WRITE_Z); with older firmware the writes go plain. A photo-like image
+hardly shrinks and gains little.
+
 With several bridges plugged in the program does not start but lists them;
 `--board pico=SERIAL` picks one, and `--list-boards` shows each one's serial number. A Pico with
 other firmware (u2if, CircuitPython) is reported as such. The program takes a bridge of protocol

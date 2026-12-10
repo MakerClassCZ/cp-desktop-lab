@@ -44,6 +44,7 @@ typedef struct {
     bool host_files;            // --host-files: Python reaches files outside the drive
     const char *lib_path;       // --lib: libraries imported after /lib, read-only; absolute, or NULL
     bool fast_time;             // --fast-time: sleeps return at once and move the program's clock on
+    bool fast_display;          // --fast-display: displayio sends bigger areas, Pico bridge SPI writes compressed
     bool audio_capture;         // --audio-capture: record what the audio outputs play from the start
     const char *record;         // --record: the video file, or NULL
     const char *record_display; // --record-display: the display recorded, NULL = DISPLAY

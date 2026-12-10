@@ -96,6 +96,13 @@
 // A deep sleep starts at once: there is no USB to enumerate before it (main.c waits for that).
 #define CIRCUITPY_WORKFLOW_CONNECTION_SLEEP_DELAY 0
 
+// displayio's area buffer: 512 bytes, 32 KB with --fast-display (fewer, bigger SPI writes).
+#ifndef __ASSEMBLER__
+unsigned desktop_display_area_buffer_size(void);
+#endif
+#undef CIRCUITPY_DISPLAY_AREA_BUFFER_SIZE
+#define CIRCUITPY_DISPLAY_AREA_BUFFER_SIZE (desktop_display_area_buffer_size())
+
 // Also includes mpconfigboard.h
 #include "py/circuitpy_mpconfig.h"
 

@@ -14,6 +14,8 @@
 #include "py/mperrno.h"
 #include "supervisor/port.h"
 
+#include "deflate.h"
+#include "desktop_port.h"
 #include "frame.h"
 #include "pico.h"
 #include "serial_host.h"
@@ -158,7 +160,8 @@ static bool _reply(int timeout_ms, uint8_t expect_seq) {
 static int _reply_ms(void) {
     uint32_t ms = REPLY_MS;
     if (_spi_open && _spi_actual_hz > 0) {
-        ms += (uint32_t)(2ull * PB_PAYLOAD_MAX * 8 * 1000 / _spi_actual_hz);
+        // The bridge holds up to 6 compressed writes besides the one it answers.
+        ms += (uint32_t)(8ull * PB_PAYLOAD_MAX * 8 * 1000 / _spi_actual_hz);
     }
     if (_i2c_open && _i2c_hz > 0) {
         ms += (uint32_t)(2ull * PB_PAYLOAD_MAX * 9 * 1000 / _i2c_hz);
@@ -579,6 +582,22 @@ static void _spi_deinit(void) {
     _spi_sent[5] = 0;
 }
 
+// --fast-display: a write the bridge can take compressed goes so when that saves a tenth.
+#define SPI_Z_SMALLEST 256
+
+static bool _spi_write(const uint8_t *data, size_t n) {
+    static uint8_t z[PB_PAYLOAD_MAX];
+    if (desktop_options.fast_display && (_caps & PB_CAP_SPI_Z) && n >= SPI_Z_SMALLEST) {
+        size_t got = pb_deflate(data, n, z + 2, n - n / 10);
+        if (got > 0) {
+            z[0] = n & 0xff;
+            z[1] = n >> 8;
+            return pico_bridge_send(PB_SPI_WRITE_Z, z, 2 + got);
+        }
+    }
+    return pico_bridge_send(PB_SPI_WRITE, data, n);
+}
+
 // Writes go out in frames without waiting; a transfer that reads waits for each frame's bytes.
 static bool _spi_transfer(const uint8_t *out, uint8_t fill, uint8_t *in, size_t len) {
     static uint8_t buf[PB_PAYLOAD_MAX];
@@ -590,7 +609,7 @@ static bool _spi_transfer(const uint8_t *out, uint8_t fill, uint8_t *in, size_t 
                 memset(buf, fill, n);
                 data = buf;
             }
-            if (!pico_bridge_send(PB_SPI_WRITE, data, n)) {
+            if (!_spi_write(data, n)) {
                 return false;
             }
             if (out != NULL) {

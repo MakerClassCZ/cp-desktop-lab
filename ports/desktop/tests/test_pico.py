@@ -234,6 +234,69 @@ def fake_buses():
     f.close()
 
 
+def fake_fast_display():
+    import bridge as pb
+    from fake_pico_bridge import FakeBridge
+
+    def fake_run(fake, src, expect, args=()):
+        return run_with({"CIRCUITPY_PICO_BRIDGE": fake.path}, src, expect, args=args)
+
+    # Display-like data (runs of one RGB565 colour) and data that does not shrink.
+    src = (
+        "import board, busio, random\n"
+        "spi = busio.SPI(board.GP18, MOSI=board.GP19)\nwhile not spi.try_lock():\n    pass\n"
+        "spi.write(b'\\xf8\\x00' * 6000)\n"
+        "random.seed(1)\nspi.write(bytes(random.getrandbits(8) for _ in range(5000)))\n"
+        "spi.write(b'\\x07' * 100)\nprint('sent')\n"
+    )
+    want = b"\xf8\x00" * 6000
+    for args, caps, compressed, name in (
+        (("--fast-display",), None, True, "--fast-display: SPI writes go compressed"),
+        (
+            ("--fast-display",),
+            "no Z",
+            False,
+            "--fast-display, firmware without SPI_WRITE_Z: plain",
+        ),
+        ((), None, False, "without --fast-display: plain"),
+    ):
+        f = FakeBridge("pico", caps=None if caps is None else pb.CAP_ALL & ~pb.CAP_SPI_Z)
+        ok, text = fake_run(f, src, "sent", args=args)
+        time.sleep(0.5)
+        data = bytes(f.spi_data)
+        check(
+            "%s, and arrive whole and in order" % name,
+            ok
+            and (f.spi_writes_z > 0) == compressed
+            and data[:12000] == want
+            and len(data) == 12000 + 5000 + 100
+            and data[-100:] == b"\x07" * 100,
+            (ok, f.spi_writes_z, len(data), text[-300:]),
+        )
+        f.close()
+
+    # A pin written before a sleep is written before it on the bridge (the writes it holds back go out).
+    f = FakeBridge("pico")
+    ok, text = fake_run(
+        f,
+        "import board, digitalio, time\n"
+        "d = digitalio.DigitalInOut(board.GP2)\nd.switch_to_output(False)\n"
+        "d.value = True\ntime.sleep(0.4)\nd.value = False\nprint('done')\n",
+        "done",
+    )
+    time.sleep(0.3)
+    at = [
+        t for (c, p), t in zip(f.requests, f.request_at) if c == pb.GPIO_WRITE and p[:1] == b"\x02"
+    ]
+    gap = at[-1] - at[-2] if len(at) >= 2 else 0
+    check(
+        "a pin write before a sleep reaches the bridge before it (%.2f s apart)" % gap,
+        gap > 0.3,
+        at,
+    )
+    f.close()
+
+
 def fake_stage2():
     from fake_pico_bridge import FakeBridge
 
@@ -593,25 +656,29 @@ def hardware_tier():
     count = os.environ.get("PICO_SCK_COUNT")
     if count:
         # Writes the program does not wait for still happen, in order, before a later read.
+        # With --fast-display the SPI bytes go compressed and the read waits until they are out.
         sck, cnt = count.split(",")
-        ok, text = run_with(
-            {},
-            "import board, busio, countio, digitalio\n"
-            "c = countio.Counter(board.%s, edge=countio.Edge.RISE)\n"
-            "o = digitalio.DigitalInOut(board.%s)\no.switch_to_output(False)\n"
-            "for _ in range(500):\n    o.value = True\n    o.value = False\n"
-            "n1 = c.count\no.deinit()\n"
-            "spi = busio.SPI(board.%s, MOSI=board.GP19)\nspi.try_lock()\nspi.configure(baudrate=1000000)\n"
-            "c.reset()\nspi.write(bytes(5000))\nn2 = c.count\nprint('count', n1, n2)\n"
-            % (cnt, sck, sck),
-            "count",
-            timeout=20,
-        )
-        check(
-            "500 pin pulses and 5000 SPI bytes counted on %s" % cnt,
-            "count 500 40000" in text,
-            text,
-        )
+        for args in ((), ("--fast-display",)):
+            ok, text = run_with(
+                {},
+                "import board, busio, countio, digitalio\n"
+                "c = countio.Counter(board.%s, edge=countio.Edge.RISE)\n"
+                "o = digitalio.DigitalInOut(board.%s)\no.switch_to_output(False)\n"
+                "for _ in range(500):\n    o.value = True\n    o.value = False\n"
+                "n1 = c.count\no.deinit()\n"
+                "spi = busio.SPI(board.%s, MOSI=board.GP19)\nspi.try_lock()\nspi.configure(baudrate=1000000)\n"
+                "c.reset()\nspi.write(bytes(5000))\nspi.write(b'\\xf8\\x00' * 3000)\nn2 = c.count\n"
+                "print('count', n1, n2)\n" % (cnt, sck, sck),
+                "count",
+                timeout=20,
+                args=args,
+            )
+            check(
+                "500 pin pulses and 11000 SPI bytes counted on %s%s"
+                % (cnt, " ".join(("",) + args)),
+                "count 500 88000" in text,
+                text,
+            )
     sloop = os.environ.get("PICO_SPI_LOOP")
     if sloop:
         sck, mosi, miso = sloop.split(",")
@@ -648,5 +715,6 @@ def hardware_tier():
 if ON_PTY and "--hardware-only" not in sys.argv:
     fake_tier()
     fake_buses()
+    fake_fast_display()
     fake_stage2()
 hardware_tier()

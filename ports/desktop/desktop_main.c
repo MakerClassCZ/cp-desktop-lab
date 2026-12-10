@@ -49,6 +49,10 @@ int circuitpython_main(void);
 #define STACK_MARGIN (256 * 1024)       // left to the kernel's guard gap and to signal frames
 #define PAGE (4096)
 
+unsigned desktop_display_area_buffer_size(void) {
+    return desktop_options.fast_display ? 32768 : 512;
+}
+
 desktop_options_t desktop_options = {
     .drive_path = "CIRCUITPY",
     .drive_size = 16 * MIB,
@@ -109,6 +113,8 @@ static void usage(const char *prog) {
         "  --host-files      code.py, lab.screenshot() and the panel's dump reach files outside the\n"
         "                    drive (\"..\", links, any path), as before 1.0\n"
         "  --fast-time       sleeps return at once and move the program's clock on (virtual board)\n"
+        "  --fast-display    a display on real pins refreshes faster: displayio sends bigger areas,\n"
+        "                    and a Pico bridge gets its SPI writes compressed (same pixels, same order)\n"
         "  --audio-capture   record what the audio outputs play, for the API's /api/audio\n"
         "  --playbook FILE   play FILE's panel lines, waits and checks at each code.py run\n"
         "  --record FILE     a video of the display on the program's clock, with the sound: .mp4,\n"
@@ -429,6 +435,8 @@ int main(int argc, char **argv) {
             desktop_options.host_files = true;
         } else if (strcmp(argv[i], "--fast-time") == 0) {
             desktop_options.fast_time = true;
+        } else if (strcmp(argv[i], "--fast-display") == 0) {
+            desktop_options.fast_display = true;
         } else if (strcmp(argv[i], "--audio-capture") == 0) {
             desktop_options.audio_capture = true;
         } else if (strcmp(argv[i], "--record") == 0 && i + 1 < argc) {

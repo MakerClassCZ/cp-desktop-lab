@@ -29,6 +29,11 @@
 - `--board pico` gathers the requests it does not wait for (pin writes, SPI writes) into one USB
   write, sent before it waits for a reply, before a delay and from the background task: a
   displayio refresh of a 240x240 ST7789 takes 302 ms in place of 567 ms.
+- `--fast-display`: a display on real pins refreshes faster with the same program. displayio sends
+  bigger areas, and the Pico bridge gets SPI writes compressed (`PB_SPI_WRITE_Z`, raw deflate,
+  inflated on both of the Pico's cores; new bridge firmware). On a PicoPad at 62.5 MHz a full
+  320x240 displayio refresh takes 45 ms in place of 385 ms, and picowing runs at 69 frames a
+  second in place of 19.5 ([Real pins with a Pico](docs/real-pins.md#real-pins-with-a-pico---board-pico)).
 
 ## 1.0.0
 

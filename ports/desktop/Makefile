@@ -77,6 +77,7 @@ SRC_C += \
 	hardware/mpsse_spi.c \
 	hardware/pico.c \
 	tools/pico-bridge/frame.c \
+	tools/pico-bridge/deflate.c \
 	hardware/usb_host.c \
 	host/after_run.c \
 	host/audio_capture.c \

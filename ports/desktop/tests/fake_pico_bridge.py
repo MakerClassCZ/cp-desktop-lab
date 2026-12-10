@@ -5,7 +5,7 @@ it keeps, an I2C bus with devices at `present` addresses, an SPI bus that record
 The program opens .path (CIRCUITPY_PICO_BRIDGE=path) as it would the real CDC 0.
 """
 
-import os, select, sys, threading, tty, zlib
+import os, select, sys, threading, time, tty, zlib
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 # Beside the tests when ci-test.sh copied them, else in the port's tools.
@@ -47,6 +47,7 @@ class FakeBridge:
         self.spi_data = bytearray()
         self.spi_writes = 0
         self.requests = []
+        self.request_at = []  # when each request arrived (time.monotonic())
         self.bus_pins = set()
         self.adc = {26: 1000, 27: 2048, 28: 4095}  # 12-bit readings
         self.pwm = {}  # pin -> [hz, duty]
@@ -109,6 +110,7 @@ class FakeBridge:
                 return
             for seq, cmd, payload in r.feed(data):
                 self.requests.append((cmd, bytes(payload)))
+                self.request_at.append(time.monotonic())
                 if self.close_after is not None and len(self.requests) > self.close_after:
                     self.close()
                     return
