@@ -1,8 +1,9 @@
 CP Desktop Lab for macOS: CircuitPython as a program, an experimental, unofficial build of
 ports/desktop
 
-The program is not signed by Apple. Once, after unpacking, clear the download mark in Terminal,
-or macOS refuses to open it:
+The release packages are signed with a Developer ID and notarized by Apple, so macOS opens them
+(the first start checks with Apple online). If macOS still refuses, as with an older or
+self-built package, clear the download mark once in Terminal:
 
     xattr -dr com.apple.quarantine circuitpython-macos-arm64
 

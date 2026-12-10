@@ -16,7 +16,7 @@ each system:
 
 The `-debug` packages hold the same program with its symbols, for a crash's backtrace. Unpack the
 package anywhere. On Linux the program needs SDL2 (`sudo apt install libsdl2-2.0-0` on Debian and
-Ubuntu). The macOS program is not signed by Apple: run
+Ubuntu). If macOS refuses to open the program (packages from before it was signed), run
 `xattr -dr com.apple.quarantine circuitpython-macos-arm64` once after unpacking.
 
 ## The first program
