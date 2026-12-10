@@ -34,6 +34,15 @@
   inflated on both of the Pico's cores; new bridge firmware). On a PicoPad at 62.5 MHz a full
   320x240 displayio refresh takes 45 ms in place of 385 ms, and picowing runs at 69 frames a
   second in place of 19.5 ([Real pins with a Pico](docs/real-pins.md#real-pins-with-a-pico---board-pico)).
+- The macOS packages are signed with a Developer ID and notarized by Apple, so macOS opens the
+  program without `xattr -dr com.apple.quarantine`.
+
+### Fixed
+
+- Raspberry Pi 5: the armhf measuring programs failed to load (`ELF load command
+  address/offset not page-aligned`) on its 16 KB page kernel; they no longer need SDL2 installed either.
+- macOS: files written to the drive just before the start could reload a `code.py` already
+  running, as FSEvents reported them late.
 
 ## 1.0.0
 
