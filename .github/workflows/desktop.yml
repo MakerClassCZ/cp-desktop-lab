@@ -64,14 +64,14 @@ jobs:
           sudo apt-get install -yq gcc-multilib libsdl2-dev:i386
           echo "PKG_CONFIG_LIBDIR=/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig" >> $GITHUB_ENV
       - name: Packages (32-bit ARM)
-        # A cross compiler and SDL's armhf package; qemu runs the programs if the runner's CPU can't.
+        # A cross compiler (ci-build.sh builds SDL itself) and armhf's libc; qemu runs the programs if
+        # the runner's CPU can't.
         if: matrix.target == 'linux-armhf'
         run: |
           sudo dpkg --add-architecture armhf
           sudo apt-get update -q
           sudo apt-mark hold python3
-          sudo apt-get install -yq gcc-arm-linux-gnueabihf libsdl2-dev:armhf qemu-user-static
-          echo "PKG_CONFIG_LIBDIR=/usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig" >> $GITHUB_ENV
+          sudo apt-get install -yq gcc-arm-linux-gnueabihf cmake libc6:armhf qemu-user-static
           # On an arm64 host the package leaves 32-bit ARM to the CPU, which some runners lack.
           [ -e /proc/sys/fs/binfmt_misc/qemu-arm ] || printf '%s' ':qemu-arm:M::\x7fELF\x01\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x28\x00:\xff\xff\xff\xff\xff\xff\xff\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff:/usr/bin/qemu-arm-static:F' | sudo tee /proc/sys/fs/binfmt_misc/register > /dev/null
       - name: Packages (macOS)

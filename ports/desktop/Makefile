@@ -252,6 +252,8 @@ endif
 # includes CMSIS and uses DSP instructions. An empty cmsis_compiler.h and no DSP keep it plain C.
 ifneq ($(filter arm%,$(shell $(CC) -dumpmachine)),)
 CFLAGS += -Ihost/arm32 -U__ARM_FEATURE_DSP
+# Segments aligned to 64 KB load on a kernel with 16 KB pages too (a Raspberry Pi 5).
+LDFLAGS += -Wl,-z,max-page-size=0x10000
 endif
 # The MP3 decoder names the x86 hosts it has assembly for; any other (a Pi's aarch64) takes its C.
 CFLAGS += -DMP3DEC_GENERIC
