@@ -44,7 +44,7 @@ void port_background_tick(void) {
 }
 
 void port_background_task(void) {
-    desktop_pin_backend_flush();
+    desktop_pin_backend_flush(false);
     after_run_task();
     control_api_vm_task();
     airlift_vm_task();

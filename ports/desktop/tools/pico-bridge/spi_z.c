@@ -4,9 +4,10 @@
 //
 // SPDX-License-Identifier: MIT
 
-// PB_SPI_WRITE_Z: compressed SPI writes. A request is copied into a slot and answered at once;
-// both cores inflate slots, core 0 sends them in order by DMA. Any other request first waits until
-// every slot has gone out (pb_z_drain), so a pin set after a write is set after its bytes.
+// PB_SPI_WRITE_Z and PB_SPI_BATCH_Z: compressed SPI writes. A request is copied into a slot and
+// answered at once; both cores inflate slots, core 0 sends them in order by DMA (a batch's records
+// one after another). Any other request first waits until every slot has gone out (pb_z_drain), so
+// a pin set after a write is set after its bytes.
 
 #include <string.h>
 
@@ -35,6 +36,8 @@ typedef struct {
     uint8_t in[PB_PAYLOAD_MAX];
     uint8_t out[OUT_MAX] __attribute__((aligned(4)));
     uint16_t in_len, want, out_len;
+    uint16_t at;                        // a batch: the next record
+    bool batch;
     volatile uint8_t state;
 } slot_t;
 
@@ -121,10 +124,48 @@ void pb_z_init(void) {
     #endif
 }
 
+static void _dma_out(spi_inst_t *bus, const uint8_t *data, size_t len) {
+    dma_channel_config c = dma_channel_get_default_config(_dma);
+    channel_config_set_transfer_data_size(&c, DMA_SIZE_8);
+    channel_config_set_dreq(&c, spi_get_dreq(bus, true));
+    dma_channel_configure(_dma, &c, &spi_get_hw(bus)->dr, data, len, true);
+}
+
+// A batch's records from s->at: false once a write has started, true when all are done.
+static bool _walk(slot_t *s, spi_inst_t *bus) {
+    while (s->at < s->out_len) {
+        const uint8_t *r = s->out + s->at;
+        size_t left = s->out_len - s->at;
+        if (r[0] == PB_BATCH_PIN && left >= 3) {
+            uint8_t status;
+            pb_spi_finish();
+            pb_handle_gpio(PB_GPIO_WRITE, r + 1, 2, &status);
+            if (status != PB_OK) {
+                _error = status;
+            }
+            s->at += 3;
+            continue;
+        }
+        size_t n = left >= 3 ? (size_t)(r[1] | r[2] << 8) : 0;
+        if (r[0] != PB_BATCH_SPI || n == 0 || n > left - 3 || bus == NULL) {
+            _error = PB_BAD_ARG;
+            break;
+        }
+        s->at += 3 + n;
+        _dma_out(bus, r + 3, n);
+        return false;
+    }
+    return true;
+}
+
 static void _send_next(void) {
     spi_inst_t *bus = pb_spi_bus();
     if (_sending >= 0 && !dma_channel_is_busy(_dma)) {
-        _slot[_sending].state = EMPTY;
+        slot_t *s = &_slot[_sending];
+        if (s->batch && !_walk(s, bus)) {
+            return;
+        }
+        s->state = EMPTY;
         _sending = -1;
     }
     if (_sending >= 0 || _slot[_tail].state != READY) {
@@ -135,13 +176,18 @@ static void _send_next(void) {
     _sending = _tail;
     s->state = SENDING;
     _tail = (_tail + 1) % SLOTS;
+    if (s->batch) {
+        s->at = 0;
+        if (_walk(s, bus)) {
+            s->state = EMPTY;
+            _sending = -1;
+        }
+        return;
+    }
     if (bus == NULL || s->out_len == 0) {
         return;
     }
-    dma_channel_config c = dma_channel_get_default_config(_dma);
-    channel_config_set_transfer_data_size(&c, DMA_SIZE_8);
-    channel_config_set_dreq(&c, spi_get_dreq(bus, true));
-    dma_channel_configure(_dma, &c, &spi_get_hw(bus)->dr, s->out, s->out_len, true);
+    _dma_out(bus, s->out, s->out_len);
 }
 
 void pb_z_pump(void) {
@@ -179,7 +225,7 @@ uint8_t pb_z_take_error(void) {
     return e;
 }
 
-size_t pb_z_write(const uint8_t *in, size_t len, uint8_t *out) {
+size_t pb_z_write(const uint8_t *in, size_t len, uint8_t *out, bool batch) {
     size_t want = len >= 2 ? (size_t)(in[0] | in[1] << 8) : 0;
     if (pb_spi_bus() == NULL || len < 3 || want == 0 || want > OUT_MAX) {
         out[0] = PB_BAD_ARG;
@@ -193,6 +239,7 @@ size_t pb_z_write(const uint8_t *in, size_t len, uint8_t *out) {
     memcpy(s->in, in + 2, len - 2);
     s->in_len = len - 2;
     s->want = want;
+    s->batch = batch;
     __dmb();
     s->state = FILLED;
     _head = (_head + 1) % SLOTS;

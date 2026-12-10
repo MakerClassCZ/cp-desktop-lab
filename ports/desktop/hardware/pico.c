@@ -74,12 +74,21 @@ static bool _w_board(void) {
 static uint8_t _out[16384];
 static size_t _out_len;
 
+// --fast-display: pin writes and SPI writes gather here as PB_BATCH_* records and go as one
+// PB_SPI_BATCH_Z when that halves them, else as the plain requests.
+static uint8_t _batch[4096];
+static size_t _batch_len;
+static uint64_t _batch_since;           // desktop_host_ms() of its first record
+#define BATCH_SMALLEST 32
+#define BATCH_HOLD_MS 2                 // a batch the VM's background task leaves open
+
 static void _set_lost(const char *why) {
     if (!_lost) {
         fprintf(stderr, "circuitpython: Pico bridge lost: %s\n", why);
     }
     _lost = true;
     _out_len = 0;
+    _batch_len = 0;
 }
 
 static bool _lost_now(void) {
@@ -103,14 +112,25 @@ static bool _write_all(const uint8_t *data, size_t len) {
     return true;
 }
 
-static bool _flush(void) {
+static bool _seal(void);
+
+static bool _write_out(void) {
     size_t n = _out_len;
     _out_len = 0;
     return n == 0 || _write_all(_out, n);
 }
 
-static void _backend_flush(void) {
-    if (_open && !_lost) {
+static bool _flush(void) {
+    return _seal() && _write_out();
+}
+
+static void _backend_flush(bool now) {
+    if (!_open || _lost) {
+        return;
+    }
+    if (!now && _batch_len > 0 && desktop_host_ms() - _batch_since < BATCH_HOLD_MS) {
+        _write_out();
+    } else {
         _flush();
     }
 }
@@ -194,7 +214,7 @@ static bool _drain(unsigned keep) {
     return true;
 }
 
-static bool _send(uint8_t cmd, const uint8_t *payload, size_t len) {
+static bool _send_now(uint8_t cmd, const uint8_t *payload, size_t len) {
     if (_lost || !_open) {
         return false;
     }
@@ -212,6 +232,74 @@ static bool _send(uint8_t cmd, const uint8_t *payload, size_t len) {
     _seq++;
     _unanswered++;
     return true;
+}
+
+static bool _batch_on(void) {
+    return desktop_options.fast_display && (_caps & PB_CAP_SPI_BATCH) && _spi_open;
+}
+
+static bool _seal(void) {
+    static uint8_t z[PB_PAYLOAD_MAX];
+    size_t n = _batch_len;
+    if (n == 0) {
+        return true;
+    }
+    _batch_len = 0;
+    size_t got = n >= BATCH_SMALLEST ? pb_deflate(_batch, n, z + 2, n / 2) : 0;
+    if (got > 0) {
+        z[0] = n & 0xff;
+        z[1] = n >> 8;
+        return _send_now(PB_SPI_BATCH_Z, z, 2 + got);
+    }
+    for (size_t at = 0; at < n;) {
+        size_t len = _batch[at] == PB_BATCH_PIN ? 2 : (size_t)(_batch[at + 1] | _batch[at + 2] << 8);
+        size_t skip = _batch[at] == PB_BATCH_PIN ? 1 : 3;
+        if (!_send_now(_batch[at] == PB_BATCH_PIN ? PB_GPIO_WRITE : PB_SPI_WRITE, _batch + at + skip, len)) {
+            return false;
+        }
+        at += skip + len;
+    }
+    return true;
+}
+
+static bool _batch_add(uint8_t cmd, const uint8_t *payload, size_t len) {
+    if (_lost) {
+        return false;
+    }
+    if (_batch_len == 0) {
+        _batch_since = desktop_host_ms();
+    }
+    if (cmd == PB_GPIO_WRITE) {
+        if (sizeof(_batch) - _batch_len < 3 && !_seal()) {
+            return false;
+        }
+        _batch[_batch_len] = PB_BATCH_PIN;
+        memcpy(_batch + _batch_len + 1, payload, 2);
+        _batch_len += 3;
+        return true;
+    }
+    while (len > 0) {
+        if (sizeof(_batch) - _batch_len < 4 && !_seal()) {
+            return false;
+        }
+        size_t n = sizeof(_batch) - _batch_len - 3;
+        n = len < n ? len : n;
+        _batch[_batch_len] = PB_BATCH_SPI;
+        _batch[_batch_len + 1] = n & 0xff;
+        _batch[_batch_len + 2] = n >> 8;
+        memcpy(_batch + _batch_len + 3, payload, n);
+        _batch_len += 3 + n;
+        payload += n;
+        len -= n;
+    }
+    return true;
+}
+
+static bool _send(uint8_t cmd, const uint8_t *payload, size_t len) {
+    if ((cmd == PB_GPIO_WRITE || cmd == PB_SPI_WRITE) && _batch_on()) {
+        return _batch_add(cmd, payload, len);
+    }
+    return _seal() && _send_now(cmd, payload, len);
 }
 
 bool pico_bridge_send(uint8_t cmd, const uint8_t *payload, size_t len) {
@@ -256,6 +344,7 @@ static bool _hello(uint8_t *reply, size_t cap, size_t *got) {
         }
     }
     _unanswered = 0;
+    _batch_len = 0;
     size_t n = pb_frame_payload_len(&_reader);
     n = n > cap ? cap : n;
     memcpy(reply, pb_frame_payload(&_reader), n);
@@ -334,6 +423,7 @@ static bool _backend_open(void) {
     _open = true;
     _seq = 0;
     _unanswered = 0;
+    _batch_len = 0;
     _in_len = _in_at = 0;
     pb_reader_next(&_reader);
     uint8_t hello[16];
@@ -582,13 +672,13 @@ static void _spi_deinit(void) {
     _spi_sent[5] = 0;
 }
 
-// --fast-display: a write the bridge can take compressed goes so when that saves a tenth.
+// --fast-display: a write goes compressed when it halves; the bridge inflates a photo slower than USB.
 #define SPI_Z_SMALLEST 256
 
 static bool _spi_write(const uint8_t *data, size_t n) {
     static uint8_t z[PB_PAYLOAD_MAX];
-    if (desktop_options.fast_display && (_caps & PB_CAP_SPI_Z) && n >= SPI_Z_SMALLEST) {
-        size_t got = pb_deflate(data, n, z + 2, n - n / 10);
+    if (desktop_options.fast_display && !_batch_on() && (_caps & PB_CAP_SPI_Z) && n >= SPI_Z_SMALLEST) {
+        size_t got = pb_deflate(data, n, z + 2, n / 2);
         if (got > 0) {
             z[0] = n & 0xff;
             z[1] = n >> 8;

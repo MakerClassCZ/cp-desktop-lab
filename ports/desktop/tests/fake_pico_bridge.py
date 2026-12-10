@@ -39,6 +39,8 @@ class FakeBridge:
         self.close_after = close_after  # stop answering and close after this many requests
         self.silent = silent  # never answer (a Pico with other firmware)
         self.spi_writes_z = 0  # SPI_WRITE_Z requests
+        self.spi_batches = 0  # SPI_BATCH_Z requests
+        self.events = []  # ("pin", pin, level) and ("spi", bytes) in the order they happened
         self.z_error = pb.OK  # a broken SPI_WRITE_Z's status, for the next SPI_STOP
         self.fail_spi_write = fail_spi_write  # the Nth SPI_WRITE (from 1) answers BAD_ARG
         self.levels = [0] * 30
@@ -127,12 +129,21 @@ class FakeBridge:
                 except OSError:
                     return
 
+    def _spi(self, data):
+        self.spi_data += data
+        if self.events and self.events[-1][0] == "spi":
+            self.events[-1] = ("spi", self.events[-1][1] + bytes(data))
+        else:
+            self.events.append(("spi", bytes(data)))
+
     def _answer(self, cmd, p):
         OK = bytes([pb.OK])
         if cmd == pb.HELLO:
             caps = self.caps | (pb.CAP_BLE if self.board in (1, 3) else 0)
             return bytes([pb.OK, self.version, self.board]) + caps.to_bytes(4, "little")
-        need = pb.CAP_SPI_Z if cmd == pb.SPI_WRITE_Z else pb.CAP_OF.get(cmd & 0xF0, pb.CAP_GPIO)
+        need = {pb.SPI_WRITE_Z: pb.CAP_SPI_Z, pb.SPI_BATCH_Z: pb.CAP_SPI_BATCH}.get(
+            cmd, pb.CAP_OF.get(cmd & 0xF0, pb.CAP_GPIO)
+        )
         if not self.caps & need:
             return bytes([pb.BAD_COMMAND])
         if cmd == pb.RESET:
@@ -161,6 +172,7 @@ class FakeBridge:
                 return OK
             if cmd == pb.GPIO_WRITE:
                 self.levels[pin] = p[1]
+                self.events.append(("pin", pin, p[1]))
                 return OK
             level = (
                 self.levels[pin] if pin in self.outputs else int(self.pulls.get(pin) == pb.PULL_UP)
@@ -196,7 +208,32 @@ class FakeBridge:
             self.spi_writes += 1
             if self.fail_spi_write == self.spi_writes:
                 return bytes([pb.BAD_ARG])
-            self.spi_data += p
+            self._spi(p)
+            return OK
+        if cmd == pb.SPI_BATCH_Z:
+            self.spi_batches += 1
+            want = int.from_bytes(p[:2], "little")
+            try:
+                data = zlib.decompress(p[2:], -15)
+            except zlib.error:
+                data = b""
+            if len(data) != want or want > 4096 or not self.spi_pins:
+                self.z_error = pb.BAD_ARG
+                return OK
+            at = 0
+            while at < len(data):
+                if data[at] == pb.BATCH_PIN and at + 3 <= len(data):
+                    status = self._answer(pb.GPIO_WRITE, data[at + 1 : at + 3])[0]
+                    if status != pb.OK:
+                        self.z_error = status
+                    at += 3
+                    continue
+                n = int.from_bytes(data[at + 1 : at + 3], "little")
+                if data[at] != pb.BATCH_SPI or n == 0 or at + 3 + n > len(data):
+                    self.z_error = pb.BAD_ARG
+                    break
+                self._spi(data[at + 3 : at + 3 + n])
+                at += 3 + n
             return OK
         if cmd == pb.SPI_WRITE_Z:
             self.spi_writes_z += 1
@@ -208,12 +245,12 @@ class FakeBridge:
             if data is None or len(data) != want or want > 4096:
                 self.z_error = pb.BAD_ARG
                 return OK
-            self.spi_data += data
+            self._spi(data)
             return OK
         if cmd == pb.SPI_TRANSFER:
             n = int.from_bytes(p[1:3], "little")
             out = p[3:] if len(p) > 3 else bytes([p[0]]) * n
-            self.spi_data += out
+            self._spi(out)
             return OK + bytes(out)
         if cmd == pb.I2C_STOP:
             self.bus_pins -= self.i2c_pins

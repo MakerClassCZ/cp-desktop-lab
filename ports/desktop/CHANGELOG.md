@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- `--fast-display`: with SPI on, pin writes and SPI writes go to the Pico bridge in compressed
+  batches (`PB_SPI_BATCH_Z`, new bridge firmware; 1.1's firmware gets the writes compressed one by
+  one as before). A display driver that sets CS and DC around every small write, as
+  adafruit_rgb_display does, now gains as displayio does: on a PicoPad `fill()` 130 → 60 ms and
+  `pixel()` 1.15 → 0.17 ms; picowing 69 → 96 frames a second. A write goes compressed only when
+  that halves it: the bridge inflates a photo slower than USB brings it plain
+  ([Real pins with a Pico](docs/real-pins.md#real-pins-with-a-pico---board-pico)).
+
 ## 1.1.0
 
 Built on CircuitPython 11.0.0, as 1.0.0.

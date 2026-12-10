@@ -221,9 +221,9 @@ bool desktop_pin_backend_lost(void) {
     return desktop_pin_backend->lost != NULL && desktop_pin_backend->lost();
 }
 
-void desktop_pin_backend_flush(void) {
+void desktop_pin_backend_flush(bool now) {
     if (desktop_pin_backend->flush != NULL) {
-        desktop_pin_backend->flush();
+        desktop_pin_backend->flush(now);
     }
 }
 

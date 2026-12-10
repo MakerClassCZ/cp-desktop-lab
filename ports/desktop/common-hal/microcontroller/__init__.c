@@ -27,7 +27,7 @@
 
 void common_hal_mcu_delay_us(uint32_t delay) {
     // A pin set before the delay is set before it on the device too (a reset pulse).
-    desktop_pin_backend_flush();
+    desktop_pin_backend_flush(true);
     struct timespec t = { delay / 1000000, (delay % 1000000) * 1000L };
     while (nanosleep(&t, &t) != 0) {
     }

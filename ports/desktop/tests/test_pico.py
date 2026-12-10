@@ -10,7 +10,7 @@ through the environment:
   PICO_SPI_LOOP=GP10,GP11,GP12   SCK, MOSI, MISO of one SPI with MOSI wired to MISO
 """
 
-import os, subprocess, sys, time
+import os, subprocess, sys, time, zlib
 
 from harness import BIN, HEADLESS, T, Run, check, drive
 
@@ -250,51 +250,94 @@ def fake_fast_display():
         "spi.write(b'\\x07' * 100)\nprint('sent')\n"
     )
     want = b"\xf8\x00" * 6000
-    for args, caps, compressed, name in (
-        (("--fast-display",), None, True, "--fast-display: SPI writes go compressed"),
+    for args, caps, how, name in (
+        (("--fast-display",), pb.CAP_ALL, "batch", "--fast-display: SPI writes go in batches"),
         (
             ("--fast-display",),
-            "no Z",
-            False,
-            "--fast-display, firmware without SPI_WRITE_Z: plain",
+            pb.CAP_ALL & ~pb.CAP_SPI_BATCH,
+            "z",
+            "--fast-display, firmware without SPI_BATCH_Z: SPI_WRITE_Z",
         ),
-        ((), None, False, "without --fast-display: plain"),
+        (
+            ("--fast-display",),
+            pb.CAP_ALL & ~pb.CAP_SPI_Z & ~pb.CAP_SPI_BATCH,
+            "plain",
+            "--fast-display, firmware without either: plain",
+        ),
+        ((), pb.CAP_ALL, "plain", "without --fast-display: plain"),
     ):
-        f = FakeBridge("pico", caps=None if caps is None else pb.CAP_ALL & ~pb.CAP_SPI_Z)
+        f = FakeBridge("pico", caps=caps)
         ok, text = fake_run(f, src, "sent", args=args)
         time.sleep(0.5)
         data = bytes(f.spi_data)
+        got = "batch" if f.spi_batches else "z" if f.spi_writes_z else "plain"
         check(
             "%s, and arrive whole and in order" % name,
             ok
-            and (f.spi_writes_z > 0) == compressed
+            and got == how
             and data[:12000] == want
             and len(data) == 12000 + 5000 + 100
             and data[-100:] == b"\x07" * 100,
-            (ok, f.spi_writes_z, len(data), text[-300:]),
+            (ok, got, len(data), text[-300:]),
         )
         f.close()
 
-    # A pin written before a sleep is written before it on the bridge (the writes it holds back go out).
-    f = FakeBridge("pico")
-    ok, text = fake_run(
-        f,
-        "import board, digitalio, time\n"
-        "d = digitalio.DigitalInOut(board.GP2)\nd.switch_to_output(False)\n"
-        "d.value = True\ntime.sleep(0.4)\nd.value = False\nprint('done')\n",
-        "done",
+    # Pins and SPI writes of every size: the same, in the same order, in batches or not.
+    src = (
+        "import board, busio, digitalio, random\n"
+        "spi = busio.SPI(board.GP18, MOSI=board.GP19)\nwhile not spi.try_lock():\n    pass\n"
+        "cs = digitalio.DigitalInOut(board.GP17)\ncs.switch_to_output(True)\n"
+        "dc = digitalio.DigitalInOut(board.GP20)\ndc.switch_to_output(False)\nrandom.seed(2)\n"
+        "for i in range(60):\n"
+        "    cs.value = False\n    dc.value = False\n    spi.write(bytes([0x2A, 0, i, 0, i + 1]))\n"
+        "    dc.value = True\n    n = (1, 7, 512, 3000, 9000)[i % 5]\n"
+        "    if i % 3 == 0:\n        spi.write(bytes(random.getrandbits(8) for _ in range(n % 2000 + 1)))\n"
+        "    else:\n        spi.write(bytes([i]) * n)\n"
+        "    cs.value = True\n"
+        "print('sent')\n"
     )
-    time.sleep(0.3)
-    at = [
-        t for (c, p), t in zip(f.requests, f.request_at) if c == pb.GPIO_WRITE and p[:1] == b"\x02"
-    ]
-    gap = at[-1] - at[-2] if len(at) >= 2 else 0
+    runs = []
+    for args in ((), ("--fast-display",)):
+        f = FakeBridge("pico")
+        ok, text = fake_run(f, src, "sent", args=args)
+        time.sleep(0.5)
+        runs.append((ok, list(f.events), f.spi_batches, len(f.requests)))
+        f.close()
     check(
-        "a pin write before a sleep reaches the bridge before it (%.2f s apart)" % gap,
-        gap > 0.3,
-        at,
+        "--fast-display: pins and SPI bytes in batches come in the same order as without "
+        "(%d requests in place of %d)" % (runs[1][3], runs[0][3]),
+        runs[0][0] and runs[1][0] and runs[1][2] > 0 and runs[0][1] == runs[1][1],
+        [(r[0], len(r[1]), r[2]) for r in runs],
     )
-    f.close()
+
+    # A pin written before a sleep is written before it on the bridge (the writes it holds back go
+    # out), also from a batch.
+    for args, name in (((), ""), (("--fast-display",), ", in a batch")):
+        f = FakeBridge("pico")
+        ok, text = fake_run(
+            f,
+            "import board, busio, digitalio, time\n"
+            "spi = busio.SPI(board.GP18, MOSI=board.GP19)\nwhile not spi.try_lock():\n    pass\n"
+            "d = digitalio.DigitalInOut(board.GP2)\nd.switch_to_output(False)\n"
+            "spi.write(bytes(600))\nd.value = True\ntime.sleep(0.4)\nd.value = False\nprint('done')\n",
+            "done",
+            args=args,
+        )
+        time.sleep(0.3)
+        at = []
+        for (c, p), t in zip(f.requests, f.request_at):
+            if c == pb.GPIO_WRITE and p[:1] == b"\x02":
+                at.append(t)
+            elif c == pb.SPI_BATCH_Z:
+                at += [t] * zlib.decompress(p[2:], -15).count(bytes([pb.BATCH_PIN, 2]))
+        gap = at[-1] - at[-2] if len(at) >= 2 else 0
+        check(
+            "a pin write before a sleep reaches the bridge before it%s (%.2f s apart)"
+            % (name, gap),
+            gap > 0.3,
+            at,
+        )
+        f.close()
 
 
 def fake_stage2():
@@ -680,6 +723,31 @@ def hardware_tier():
                 text,
             )
     sloop = os.environ.get("PICO_SPI_LOOP")
+    if count and sloop:
+        # Pin pulses between SPI writes (in batches with --fast-display): all of both counted.
+        sck, cnt = count.split(",")
+        _, mosi, miso = sloop.split(",")
+        for args in ((), ("--fast-display",)):
+            ok, text = run_with(
+                {},
+                "import board, busio, countio, digitalio\n"
+                "c = countio.Counter(board.%s, edge=countio.Edge.RISE)\n"
+                "p = countio.Counter(board.%s, edge=countio.Edge.RISE)\n"
+                "o = digitalio.DigitalInOut(board.%s)\no.switch_to_output(False)\n"
+                "spi = busio.SPI(board.%s, MOSI=board.GP19)\nspi.try_lock()\nspi.configure(baudrate=1000000)\n"
+                "c.reset()\np.reset()\n"
+                "for k in range(200):\n    spi.write(bytes(k %% 50 + 1))\n    o.value = True\n    o.value = False\n"
+                "print('pulses', p.count, c.count)\n" % (cnt, mosi, miso, sck),
+                "pulses",
+                timeout=20,
+                args=args,
+            )
+            check(
+                "200 pin pulses between SPI writes counted on %s, 5100 bytes on %s%s"
+                % (mosi, cnt, " ".join(("",) + args)),
+                "pulses 200 40800" in text,
+                text,
+            )
     if sloop:
         sck, mosi, miso = sloop.split(",")
         ok, text = run_with(
