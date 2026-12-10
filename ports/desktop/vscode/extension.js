@@ -73,7 +73,10 @@ let busTail = null;         // following the running program's --trace file
 let busDir = null;          // the directory that file is in
 let problems = null;        // the Problems panel's entries: an exception that ended code.py
 let storageDir = null;      // the extension's global storage: the downloaded program
-const release = program.loadRelease();  // the desktop release this extension downloads
+const packaged = program.loadRelease();  // used when the latest release is not reachable
+const UPDATE_CHECK = 'cpDesktopLab.lastUpdateCheck';
+const DAY = 24 * 3600 * 1000;
+let updateCheck = Promise.resolve();
 
 function isRunning() {
     return running !== null && running.exitStatus === undefined;
@@ -83,9 +86,42 @@ function settings() {
     return vscode.workspace.getConfiguration('cpDesktopLab');
 }
 
-// The downloaded program's place for this computer, or null.
+// The downloaded program for this computer (the newest one there), or null.
 function managedProgram() {
-    return program.managedPath(storageDir, release, program.assetFor(process.platform, process.arch));
+    const asset = program.assetFor(process.platform, process.arch);
+    const tag = program.installedTag(storageDir, asset);
+    return tag ? program.managedPath(storageDir, { tag }, asset) : null;
+}
+
+function version(tag) {
+    return tag.replace(/^desktop-v/, '');
+}
+
+// Once a day: a newer release than the downloaded program is offered, never installed unasked.
+async function offerUpdate(globalState) {
+    const asset = program.assetFor(process.platform, process.arch);
+    const installed = program.installedTag(storageDir, asset);
+    const last = globalState.get(UPDATE_CHECK) || 0;
+    if (!installed || Date.now() - last < DAY) {
+        return;
+    }
+    await globalState.update(UPDATE_CHECK, Date.now());
+    const latest = await program.fetchLatest();
+    const entry = latest && latest.assets[asset.name];
+    if (!entry || !program.newerTag(latest.tag, installed)) {
+        return;
+    }
+    const answer = await vscode.window.showInformationMessage('CP Desktop Lab ' + version(latest.tag)
+        + ' is available (you have ' + version(installed) + ').', 'Download', 'Not now');
+    if (answer === 'Download') {
+        try {
+            await vscode.window.withProgress(
+                { location: vscode.ProgressLocation.Notification, title: 'CP Desktop Lab: downloading ' + asset.name },
+                () => program.install(storageDir, latest, asset));
+        } catch (e) {
+            vscode.window.showErrorMessage('CP Desktop Lab: ' + e.message);
+        }
+    }
 }
 
 function findProgram(launch) {
@@ -98,9 +134,10 @@ function programPath() {
     return found ? found.program : null;
 }
 
-// No program found: download the pinned release, pick one, or open the releases page.
+// No program found: download the latest release, pick one, or open the releases page.
 async function askForProgram() {
     const asset = program.assetFor(process.platform, process.arch);
+    const release = asset && storageDir ? program.newest(await program.fetchLatest(), packaged) : packaged;
     const entry = asset && release && release.assets && release.assets[asset.name];
     const canDownload = Boolean(entry && storageDir);
     let message;
@@ -596,6 +633,9 @@ function activate(context) {
     context.subscriptions.push(busChannel, problems,
         vscode.window.registerTerminalLinkProvider(new TracebackLinks()));
     updateStatus();
+    if (context.globalState && storageDir) {
+        updateCheck = offerUpdate(context.globalState).catch(() => {});
+    }
 
     context.subscriptions.push(
         vscode.commands.registerCommand('cpDesktopLab.selectBoard', pickBoard),
@@ -623,4 +663,4 @@ function activate(context) {
 
 function deactivate() {}
 
-module.exports = { activate, deactivate };
+module.exports = { activate, deactivate, updateCheck: () => updateCheck };

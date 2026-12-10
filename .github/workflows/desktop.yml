@@ -292,11 +292,13 @@ jobs:
           node-version: '22'
       - name: VS Code extension for this release
         # The vscode job's .vsix names the previous release; this one downloads this tag's packages.
+        # release.json goes into the release too: installed extensions fetch it from releases/latest.
         working-directory: ports/desktop/vscode
         run: |
           rm -f ../../../dist/*.vsix
           node tools/pin-release.js "$GITHUB_REF_NAME" ../../../dist
           npx --yes @vscode/vsce@4.1.1 package --out ../../../dist/
+          cp release.json ../../../dist/
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}

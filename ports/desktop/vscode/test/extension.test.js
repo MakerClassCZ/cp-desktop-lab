@@ -16,7 +16,7 @@ function fakeVscode() {
             createStatusBarItem: () => fake.status,
             showQuickPick: async (items) => { fake.shownPicks.push(items); const want = fake.picks.shift(); return items.find((i) => i.label === want); },
             showErrorMessage: (m) => fake.errors.push(m),
-            showInformationMessage: (m) => { (fake.infos = fake.infos || []).push(m); },
+            showInformationMessage: async (m, ...rest) => { (fake.infos = fake.infos || []).push(m); fake.infoButtons = rest; return (fake.infoAnswers || []).shift(); },
             showWarningMessage: async (m, ...rest) => { (fake.warnings = fake.warnings || []).push(m); fake.buttons = rest; return (fake.answers || []).shift(); },
             showOpenDialog: async () => fake.picked,
             showInputBox: async () => fake.input,
@@ -468,6 +468,7 @@ test('no program: Download installs the pinned release into global storage; a di
         findProgram: () => null,
         assetFor: () => ({ name: 'circuitpython-linux-x86_64.tar.gz', dir: 'circuitpython-linux-x86_64', exe: 'circuitpython' }),
         install: async (storage, release, asset) => { calls.push([storage, release.tag, asset.name]); return '/g/cp'; },
+        fetchLatest: async () => null,
     };
     fake.context.globalStorageUri = { fsPath: '/g' };
     load(fake);
@@ -475,10 +476,91 @@ test('no program: Download installs the pinned release into global storage; a di
     const config = await resolve(fake, { type: 'cpdesktoplab', request: 'launch', board: 'virtual' });
     assert.strictEqual(config.program, '/g/cp');
     assert.match(fake.warnings[0], /Download desktop-v/);
+    assert.strictEqual(calls[0][1], require('../program').loadRelease().tag, 'offline: the packaged release');
     assert.deepStrictEqual(fake.buttons.slice(1), ['Download', 'Locate…', 'Open releases page']);
     assert.strictEqual(calls[0][0], '/g');
     fake.answers = [undefined];
     assert.strictEqual(await resolve(fake, { type: 'cpdesktoplab', request: 'launch', board: 'virtual' }), undefined);
+});
+
+const LINUX_ASSET = { name: 'circuitpython-linux-x86_64.tar.gz', dir: 'circuitpython-linux-x86_64', exe: 'circuitpython' };
+
+function latest(tag) {
+    return { repo: 'MakerClassCZ/cp-desktop-lab', tag, assets: { [LINUX_ASSET.name]: { sha256: 'a'.repeat(64), size: 7e6 } } };
+}
+
+test('no program: Download takes the latest release when it is newer than the packaged one', async () => {
+    const fake = fakeVscode();
+    const calls = [];
+    fake.programOverrides = {
+        findProgram: () => null,
+        assetFor: () => LINUX_ASSET,
+        fetchLatest: async () => latest('desktop-v1.99.0'),
+        install: async (storage, release) => { calls.push(release.tag); return '/g/cp'; },
+    };
+    fake.context.globalStorageUri = { fsPath: '/g' };
+    load(fake);
+    fake.answers = ['Download'];
+    await resolve(fake, { type: 'cpdesktoplab', request: 'launch', board: 'virtual' });
+    assert.match(fake.warnings[0], /Download desktop-v1\.99\.0 \(7 MB\)/);
+    assert.deepStrictEqual(calls, ['desktop-v1.99.0']);
+});
+
+// Activation with a downloaded program: a newer release is offered, at most once a day.
+function updateFake(installed, latestTag, lastCheck) {
+    const fake = fakeVscode();
+    const store = new Map(lastCheck === undefined ? [] : [['cpDesktopLab.lastUpdateCheck', lastCheck]]);
+    fake.context.globalState = { get: (k) => store.get(k), update: async (k, v) => store.set(k, v) };
+    fake.context.globalStorageUri = { fsPath: '/g' };
+    fake.fetched = 0;
+    fake.installed = [];
+    fake.programOverrides = {
+        assetFor: () => LINUX_ASSET,
+        installedTag: () => installed,
+        fetchLatest: async () => { fake.fetched++; return latestTag ? latest(latestTag) : null; },
+        install: async (storage, release) => { fake.installed.push(release.tag); return '/g/cp'; },
+    };
+    fake.store = store;
+    return fake;
+}
+
+test('update: a newer release is offered; Download installs it', async () => {
+    const fake = updateFake('desktop-v1.1.0', 'desktop-v1.2.0');
+    fake.infoAnswers = ['Download'];
+    const ext = load(fake);
+    await ext.updateCheck();
+    assert.match(fake.infos[0], /CP Desktop Lab 1\.2\.0 is available \(you have 1\.1\.0\)/);
+    assert.deepStrictEqual(fake.infoButtons, ['Download', 'Not now']);
+    assert.deepStrictEqual(fake.installed, ['desktop-v1.2.0']);
+    assert.ok(fake.store.get('cpDesktopLab.lastUpdateCheck') > Date.now() - 60000);
+});
+
+test('update: Not now installs nothing', async () => {
+    const fake = updateFake('desktop-v1.1.0', 'desktop-v1.2.0');
+    fake.infoAnswers = ['Not now'];
+    const ext = load(fake);
+    await ext.updateCheck();
+    assert.strictEqual(fake.infos.length, 1);
+    assert.deepStrictEqual(fake.installed, []);
+});
+
+test('update: nothing shown when up to date, offline, nothing downloaded, or checked today', async () => {
+    for (const [installed, latestTag, lastCheck, fetches] of [
+        ['desktop-v1.2.0', 'desktop-v1.2.0', undefined, 1],
+        ['desktop-v1.2.0', null, undefined, 1],
+        [null, 'desktop-v1.2.0', undefined, 0],
+        ['desktop-v1.1.0', 'desktop-v1.2.0', Date.now() - 3600 * 1000, 0],
+    ]) {
+        const fake = updateFake(installed, latestTag, lastCheck);
+        const ext = load(fake);
+        await ext.updateCheck();
+        assert.strictEqual(fake.infos, undefined, String(installed) + ' ' + latestTag);
+        assert.strictEqual(fake.fetched, fetches, String(installed) + ' ' + latestTag);
+    }
+    const fake = updateFake('desktop-v1.1.0', 'desktop-v1.2.0', Date.now() - 25 * 3600 * 1000);
+    const ext = load(fake);
+    await ext.updateCheck();
+    assert.strictEqual(fake.infos.length, 1, 'a day later it asks again');
 });
 
 test('no program on a computer without a build: no Download, a pointer to building it', async () => {
