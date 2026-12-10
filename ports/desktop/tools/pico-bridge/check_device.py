@@ -147,7 +147,11 @@ def check_spi(b, caps):
     if caps & pb.CAP_SPI_Z:
         # The same frames compressed (raw deflate, each chunk on its own).
         co = zlib.compressobj(1, zlib.DEFLATED, -12)
-        z = (pb.PAYLOAD_MAX).to_bytes(2, "little") + co.compress(frame[: pb.PAYLOAD_MAX]) + co.flush()
+        z = (
+            (pb.PAYLOAD_MAX).to_bytes(2, "little")
+            + co.compress(frame[: pb.PAYLOAD_MAX])
+            + co.flush()
+        )
         t = time.perf_counter()
         for _ in range(frames):
             n = 0
@@ -159,7 +163,9 @@ def check_spi(b, caps):
         fps = frames / (time.perf_counter() - t)
         check("the same frames compressed: %.1f fps, at least 10" % fps, ok and fps >= 10)
         b.call(pb.SPI_WRITE_Z, (100).to_bytes(2, "little") + bytes([0xFF, 0xFF]))
-        check("a broken compressed write: SPI deinit says so", b.call(pb.SPI_STOP)[0] == pb.BAD_ARG)
+        check(
+            "a broken compressed write: SPI deinit says so", b.call(pb.SPI_STOP)[0] == pb.BAD_ARG
+        )
     check("SPI deinit", b.call(pb.SPI_STOP)[0] == pb.OK)
 
 
