@@ -17,11 +17,30 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <time.h>
 
 #include "desktop_port.h"
 
 static char _root[PATH_MAX];
 static size_t _root_len;
+static struct timespec _start;
+
+static bool _earlier(struct timespec a, struct timespec b) {
+    return a.tv_sec < b.tv_sec || (a.tv_sec == b.tv_sec && a.tv_nsec < b.tv_nsec);
+}
+
+// FSEvents delivers some changes made just before the stream started: a path changed before
+// the start, or gone within its first second (a drive emptied and filled before the launch).
+static bool _before_start(const char *path) {
+    struct stat st;
+    if (stat(path, &st) == 0) {
+        return _earlier(st.st_ctimespec, _start);
+    }
+    struct timespec now;
+    clock_gettime(CLOCK_REALTIME, &now);
+    return now.tv_sec - _start.tv_sec < 1;
+}
 
 // A path below the root that names a hidden file or directory, or the root's boot_out.txt.
 static bool _ignored(const char *path) {
@@ -50,10 +69,10 @@ static void _events(ConstFSEventStreamRef stream, void *info, size_t count, void
         const char *path = ((const char **)paths)[i];
         // The root's own events (it was created or its parent watched) name no file in it.
         if ((flags[i] & kFSEventStreamEventFlagItemIsFile) || (flags[i] & kFSEventStreamEventFlagItemIsDir)) {
-            if (strcmp(path, _root) != 0 && !_ignored(path)) {
+            if (strcmp(path, _root) != 0 && !_ignored(path) && !_before_start(path)) {
                 changed = true;
             }
-        } else if (!_ignored(path)) {
+        } else if (!_ignored(path) && !_before_start(path)) {
             changed = true;     // events were merged into one for the directory
         }
     }
@@ -71,6 +90,7 @@ void desktop_watch_start(const char *root) {
         return;
     }
     _root_len = strlen(_root);
+    clock_gettime(CLOCK_REALTIME, &_start);
     CFStringRef path = CFStringCreateWithCString(NULL, _root, kCFStringEncodingUTF8);
     CFArrayRef paths = CFArrayCreate(NULL, (const void **)&path, 1, &kCFTypeArrayCallBacks);
     FSEventStreamRef stream = FSEventStreamCreate(NULL, _events, NULL, paths,
