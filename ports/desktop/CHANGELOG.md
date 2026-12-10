@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
+
+Built on CircuitPython 11.0.0, as 1.0.0.
 
 ### Added
 
