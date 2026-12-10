@@ -153,7 +153,8 @@ async function unpack(archive, into, platform = process.platform) {
     }
 }
 
-// Download, check, unpack into STORAGE/TAG/DIR and return the program. Other tags' downloads go.
+// Download, check, unpack into STORAGE/TAG/DIR and return the program. Other tags' downloads go,
+// unless o.keepOthers.
 // fetch(url) -> Buffer; unpack(archive, dir) as above (both replaceable for the tests).
 async function install(storage, release, asset, o = {}) {
     const entry = release && release.assets && release.assets[asset.name];
@@ -186,7 +187,7 @@ async function install(storage, release, asset, o = {}) {
     } finally {
         fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 });
     }
-    for (const name of fs.readdirSync(storage)) {
+    for (const name of o.keepOthers ? [] : fs.readdirSync(storage)) {
         if (name !== release.tag && name.startsWith('desktop-v')) {
             try {
                 fs.rmSync(path.join(storage, name), { recursive: true, force: true });

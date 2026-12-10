@@ -116,6 +116,19 @@ test('download: checked, unpacked into its tag, executable; older tags removed',
     }
 });
 
+test('download with keepOthers: the older tags stay (a program may still run from one)', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-program-'));
+    try {
+        const { asset, data, release } = makePackage(root);
+        const storage = path.join(root, 'storage');
+        fs.mkdirSync(path.join(storage, 'desktop-v0.0.1'), { recursive: true });
+        await program.install(storage, release, asset, { fetch: async () => data, keepOthers: true });
+        assert.deepStrictEqual(fs.readdirSync(storage).sort(), ['desktop-v0.0.1', 'desktop-v9.9.9']);
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
 test('download: a wrong sha256 leaves nothing behind', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-program-'));
     try {
@@ -185,7 +198,7 @@ test('the installed program: the newest downloaded tag that has the program', ()
     }
 });
 
-test('pin-release: digests from local packages or from GitHub release assets', () => {
+test('pin-release: digests from local packages or from GitHub release assets', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-pin-'));
     try {
         for (const name of Object.values(program.PACKAGES)) {
@@ -194,6 +207,8 @@ test('pin-release: digests from local packages or from GitHub release assets', (
         const local = pin.fromDir('desktop-v1.0.0', root);
         const name = 'circuitpython-windows-x64.zip';
         assert.strictEqual(local.tag, 'desktop-v1.0.0');
+        const uploaded = Buffer.from(JSON.stringify(local, null, 2) + '\n');
+        assert.deepStrictEqual(await program.fetchLatest({ fetch: async () => uploaded }), local, 'the extension takes what the release uploads');
         assert.strictEqual(local.assets[name].sha256, crypto.createHash('sha256').update(name).digest('hex'));
         const remote = pin.fromRelease({
             tag_name: 'desktop-v1.0.0',

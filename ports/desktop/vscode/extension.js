@@ -106,8 +106,8 @@ async function offerUpdate(globalState) {
         return;
     }
     await globalState.update(UPDATE_CHECK, Date.now());
-    const latest = await program.fetchLatest();
-    const entry = latest && latest.assets[asset.name];
+    const latest = program.newest(await program.fetchLatest(), packaged);
+    const entry = latest && latest.assets && latest.assets[asset.name];
     if (!entry || !program.newerTag(latest.tag, installed)) {
         return;
     }
@@ -115,9 +115,11 @@ async function offerUpdate(globalState) {
         + ' is available (you have ' + version(installed) + ').', 'Download', 'Not now');
     if (answer === 'Download') {
         try {
+            // A running program's folder stays; the next download removes it.
             await vscode.window.withProgress(
                 { location: vscode.ProgressLocation.Notification, title: 'CP Desktop Lab: downloading ' + asset.name },
-                () => program.install(storageDir, latest, asset));
+                () => program.install(storageDir, latest, asset, { keepOthers: isRunning() }));
+            lastProgram = null;
         } catch (e) {
             vscode.window.showErrorMessage('CP Desktop Lab: ' + e.message);
         }

@@ -16,7 +16,7 @@ function fakeVscode() {
             createStatusBarItem: () => fake.status,
             showQuickPick: async (items) => { fake.shownPicks.push(items); const want = fake.picks.shift(); return items.find((i) => i.label === want); },
             showErrorMessage: (m) => fake.errors.push(m),
-            showInformationMessage: async (m, ...rest) => { (fake.infos = fake.infos || []).push(m); fake.infoButtons = rest; return (fake.infoAnswers || []).shift(); },
+            showInformationMessage: async (m, ...rest) => { (fake.infos = fake.infos || []).push(m); fake.infoButtons = rest; const a = (fake.infoAnswers || []).shift(); return typeof a === 'function' ? a() : a; },
             showWarningMessage: async (m, ...rest) => { (fake.warnings = fake.warnings || []).push(m); fake.buttons = rest; return (fake.answers || []).shift(); },
             showOpenDialog: async () => fake.picked,
             showInputBox: async () => fake.input,
@@ -533,6 +533,43 @@ test('update: a newer release is offered; Download installs it', async () => {
     assert.deepStrictEqual(fake.infoButtons, ['Download', 'Not now']);
     assert.deepStrictEqual(fake.installed, ['desktop-v1.2.0']);
     assert.ok(fake.store.get('cpDesktopLab.lastUpdateCheck') > Date.now() - 60000);
+});
+
+test('update: offline, the packaged release is offered when it is newer than the download', async () => {
+    const fake = updateFake('desktop-v1.0.0', null);
+    fake.programOverrides.loadRelease = () => latest('desktop-v1.1.0');
+    fake.infoAnswers = ['Download'];
+    const ext = load(fake);
+    await ext.updateCheck();
+    assert.match(fake.infos[0], /1\.1\.0 is available \(you have 1\.0\.0\)/);
+    assert.deepStrictEqual(fake.installed, ['desktop-v1.1.0']);
+});
+
+test('update: Download while a program runs keeps its folder; --list-boards forgets the old path', async () => {
+    const fake = updateFake('desktop-v1.1.0', 'desktop-v1.2.0');
+    let options = null;
+    fake.programOverrides.install = async (storage, release, asset, o) => { options = o; return '/g/new'; };
+    const asked = [];
+    fake.programOverrides.findProgram = (o) => { asked.push(o.setting); return { program: o.launch || '/g/managed', source: 'launch' }; };
+    const net = require('net');
+    const server = net.createServer((s) => s.destroy()).listen(0, '127.0.0.1');
+    await new Promise((r) => server.once('listening', r));
+    let descriptor = null;
+    // The answer comes while the old program runs.
+    fake.infoAnswers = [async () => {
+        await resolve(fake, { type: 'cpdesktoplab', request: 'launch', program: '/g/old', board: 'virtual' });
+        descriptor = await fake.registered.factory.createDebugAdapterDescriptor({ configuration: { request: 'launch', program: '/g/old', board: 'virtual', port: server.address().port, drive: '/w', traceBus: false } });
+        return 'Download';
+    }];
+    const ext = load(fake);
+    await ext.updateCheck();
+    server.close();
+    descriptor.link.dispose();
+    assert.deepStrictEqual(options, { keepOthers: true });
+    asked.length = 0;
+    fake.picks.push('virtual');
+    await fake.registered['cpDesktopLab.selectBoard']();
+    assert.ok(asked.length > 0 && asked.every((s) => !s), 'no old program for --list-boards: ' + asked);
 });
 
 test('update: Not now installs nothing', async () => {
