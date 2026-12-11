@@ -707,6 +707,12 @@ static bool _open(void) {
         _failed = true;
         return false;
     }
+    // KMS/DRM (a handheld) has one screen: a second window flashes over the display's.
+    const char *driver = SDL_GetCurrentVideoDriver();
+    if (driver != NULL && SDL_strcasecmp(driver, "KMSDRM") == 0) {
+        _failed = true;
+        return false;
+    }
     _window = SDL_CreateWindow("CircuitPython board", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
         WIDTH, _height(), 0);
     _renderer = _window != NULL ? SDL_CreateRenderer(_window, -1, SDL_RENDERER_SOFTWARE) : NULL;

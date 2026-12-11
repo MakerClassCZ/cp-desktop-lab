@@ -27,6 +27,10 @@
 
 ### Fixed
 
+- On a handheld's KMS/DRM screen (a Miyoo Flip) the board panel opened as a second window, and
+  every button press flashed an old frame over the display. The panel stays closed under KMS/DRM
+  now; its parts, the trace and the panel's lines work as without a window.
+
 - `CIRCUITPY_PICO_BRIDGE=PORT` with more than one W bridge plugged in gave `_bleio` the virtual
   controller in place of that bridge's Bluetooth; it now takes the Bluetooth of the bridge on that
   port.
