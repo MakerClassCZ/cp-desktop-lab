@@ -29,6 +29,8 @@ void platform_catch_faults(void (*restart)(void));
 // The same program again with the same arguments, as a reset; generation counts the processes
 // since the fresh start. Returns only when it could not.
 void platform_restart(int generation);
+// True while this process waits in platform_restart for its child (Windows).
+bool platform_waiting_for_child(void);
 // Before anything else runs: the console's code page, the termination signals or events, the
 // network library, the drive path in the system's form. False ends the program.
 bool platform_start(char *drive_path);

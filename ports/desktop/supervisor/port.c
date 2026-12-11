@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 #ifdef __APPLE__
 #include <malloc/malloc.h>
@@ -68,9 +69,17 @@
 bool desktop_was_reset;
 static int _restarts;                   // process generations since the fresh start
 static bool _restarted_after_fault;     // this process is the restart a hard fault asked for
+static int _power_off_asked = -1;       // the status another thread asked for, -1 for none
+static int _power_off_status = -1;      // the VM thread's power-off status once it began
 
 // A fault right after a restart for a fault would restart forever; the second one ends the process.
 static void _fault_restart(void) {
+    // A fault while powering off (a library's teardown) ends the process as the power-off would.
+    int status = __atomic_load_n(&_power_off_status, __ATOMIC_ACQUIRE);
+    if (status >= 0) {
+        desktop_serial_restore();
+        _exit(status);
+    }
     if (_restarted_after_fault) {
         static const char msg[] = "circuitpython: hard fault again after the restart, giving up\r\n";
         write(STDERR_FILENO, msg, sizeof(msg) - 1);
@@ -280,15 +289,67 @@ bool port_boot_button_pressed(void) {
     return false;
 }
 
-void desktop_power_off(int status) {
+#define POWER_OFF_PICKUP_MS 1000        // for the VM thread to take another thread's power-off
+#define POWER_OFF_FINISH_MS 4000        // for it to end once it took it
+
+static void _sleep_ms(int ms) {
+    struct timespec t = { ms / 1000, (ms % 1000) * 1000000L };
+    nanosleep(&t, NULL);
+}
+
+// Another thread (a signal, the console, the control API) hands the power-off to the VM thread, so
+// exit() never tears down libraries the VM is in; a VM thread that cannot take it is ended.
+__attribute__((noreturn)) static void _power_off_from_another_thread(int status) {
+    int none = -1;
+    if (!__atomic_compare_exchange_n(&_power_off_asked, &none, status, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+        for (;;) {
+            _sleep_ms(1000);            // the first asker ends the process
+        }
+    }
+    desktop_wake_vm();
+    for (int ms = 0;; ms += 5) {
+        // A Windows reset's parent waits for its child, which ends it with the child's status.
+        if (!platform_waiting_for_child()) {
+            bool taken = __atomic_load_n(&_power_off_status, __ATOMIC_ACQUIRE) >= 0;
+            if (ms >= (taken ? POWER_OFF_PICKUP_MS + POWER_OFF_FINISH_MS : POWER_OFF_PICKUP_MS)) {
+                break;
+            }
+        }
+        _sleep_ms(5);
+    }
+    record_finish(true);
+    desktop_serial_restore();
+    _exit(status);
+}
+
+// On the VM thread. linger: the API's console readers get the last output first.
+__attribute__((noreturn)) static void _power_off(int status, bool linger) {
+    int none = -1;
+    if (!__atomic_compare_exchange_n(&_power_off_status, &none, status, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+        _exit(none);                    // powering off already: ended from inside it
+    }
     record_finish(false);
-    // Release the pins on a clean end (the window closed, code.py over). Not from the signal
-    // thread or the console handler: the VM thread may be inside a transfer.
-    if (desktop_on_vm_thread()) {
-        desktop_pin_backend->close();
+    // Release the pins on a clean end (the window closed, code.py over, a signal).
+    desktop_pin_backend->close();
+    if (linger) {
         // exit() ends the API's threads at once, a reply to a reader with them.
         control_api_linger();
     }
     desktop_serial_restore();
     exit(status);
+}
+
+void desktop_power_off_poll(void) {
+    int asked = __atomic_load_n(&_power_off_asked, __ATOMIC_ACQUIRE);
+    if (asked >= 0 && __atomic_load_n(&_power_off_status, __ATOMIC_ACQUIRE) < 0) {
+        // The asker (a signal, /api/quit) wants the end, not the console.
+        _power_off(asked, false);
+    }
+}
+
+void desktop_power_off(int status) {
+    if (!desktop_on_vm_thread()) {
+        _power_off_from_another_thread(status);
+    }
+    _power_off(status, true);
 }

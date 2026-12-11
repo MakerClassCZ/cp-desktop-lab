@@ -50,6 +50,7 @@ void port_background_tick(void) {
 }
 
 void port_background_task(void) {
+    desktop_power_off_poll();
     #if CIRCUITPY_SDL
     // With the tick off (a loop without sleep, a display without auto refresh) the window would
     // get no events, and Windows calls it not responding after 5 s.

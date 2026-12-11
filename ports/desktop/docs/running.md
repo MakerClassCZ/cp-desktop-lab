@@ -83,7 +83,8 @@ the file when it returns, so the next process, a reset or another run of the sam
 
 The console works as on a board: Ctrl-C interrupts, Ctrl-D reloads, any key enters the REPL.
 Ctrl-\, closing the window or `lab.exit()` (from code or the REPL, with an optional exit
-status) ends the program. `microcontroller.reset()` restarts the process, and a
+status) ends the program, as do SIGTERM and SIGINT (status 128 + the signal; a program stuck in a
+call that does not return ends after 1 s). `microcontroller.reset()` restarts the process, and a
 crash restarts it in safe mode with a backtrace on stderr; `addr2line -f -e
 build-linux/circuitpython 0x...` turns its `circuitpython(+0x...)` lines into function names. A
 second crash right after such a restart ends the program instead. On Windows a reset starts a new

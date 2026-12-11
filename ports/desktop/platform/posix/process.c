@@ -154,6 +154,10 @@ static bool _exe_path(char *path, size_t len) {
     #endif
 }
 
+bool platform_waiting_for_child(void) {
+    return false;
+}
+
 void platform_restart(int generation) {
     (void)generation;
     char path[PATH_MAX];

@@ -97,6 +97,12 @@ void platform_catch_faults(void (*restart)(void)) {
     SetUnhandledExceptionFilter(_on_exception);
 }
 
+static bool _waiting_for_child;
+
+bool platform_waiting_for_child(void) {
+    return __atomic_load_n(&_waiting_for_child, __ATOMIC_ACQUIRE);
+}
+
 void platform_restart(int generation) {
     // Windows cannot replace a running process: run the same command line again, wait for it and
     // end with its status, so the console session is one program from start to finish. Each
@@ -110,6 +116,7 @@ void platform_restart(int generation) {
     PROCESS_INFORMATION process;
     if (command != NULL && CreateProcessA(NULL, command, NULL, NULL, TRUE, 0, NULL, NULL, &startup, &process)) {
         DWORD status = 1;
+        __atomic_store_n(&_waiting_for_child, true, __ATOMIC_RELEASE);
         WaitForSingleObject(process.hProcess, INFINITE);
         GetExitCodeProcess(process.hProcess, &status);
         _exit(status);

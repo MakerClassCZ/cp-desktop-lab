@@ -35,6 +35,13 @@
   every button press flashed an old frame over the display. The panel stays closed under KMS/DRM
   now; its parts, the trace and the panel's lines work as without a window.
 
+- SIGTERM, Ctrl-\, `/api/quit` and a closed Windows console called exit() from their own thread
+  while the VM thread went on; on a Miyoo Flip the GPU driver's teardown then crashed the VM
+  thread, and the program restarted in safe mode, holding the screen. The VM thread now ends the
+  program, as a closed window does, and releases the pins of a real board on these paths too; a VM
+  thread stuck in a call that does not return is ended after 1 s, and a crash while the program
+  ends no longer restarts it.
+
 - `CIRCUITPY_PICO_BRIDGE=PORT` with more than one W bridge plugged in gave `_bleio` the virtual
   controller in place of that bridge's Bluetooth; it now takes the Bluetooth of the bridge on that
   port.

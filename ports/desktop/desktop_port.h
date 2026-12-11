@@ -154,4 +154,7 @@ void desktop_watch_thread(void *(*main)(void *), void *arg);
 size_t desktop_port_ram_used(void);
 
 void desktop_serial_restore(void);
+// From any thread; another thread's power-off ends on the VM thread (desktop_power_off_poll).
 __attribute__((noreturn)) void desktop_power_off(int status);
+// On the VM thread: power off if another thread asked to.
+void desktop_power_off_poll(void);
