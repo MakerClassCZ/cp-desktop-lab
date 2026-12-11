@@ -146,7 +146,7 @@ refused, `LED` with them. What works:
 There is no `board.I2C()`, `board.SPI()` or `board.UART()`, as on CircuitPython's Pico boards.
 
 Speed, measured on Windows with an RP2040: a pin write and read take 0.33 ms; a 240x240 RGB565
-frame over SPI takes about 270 ms (3.7 frames a second). USB carries about 950 KB/s here (bridge
+frame over SPI takes about 130 ms (7.7 frames a second). USB carries about 950 KB/s here (bridge
 firmware of protocol version 4; 500 KB/s before), which sets the frame rate more than the SPI
 clock does.
 
