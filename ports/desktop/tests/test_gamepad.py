@@ -170,4 +170,31 @@ check(
     "events [(1, True), (1, False), (4, True), (4, False)]" in out,
     out,
 )
+
+# keypad.Keys read in a tight loop while the tick thread queues the events
+ABXY = ("A", "B", "X", "Y")
+out, trace = run(
+    """import board, keypad
+keys = keypad.Keys([board.SW_A, board.SW_B, board.SW_X, board.SW_Y], value_when_pressed=False, pull=True)
+print("ready")
+seen = []
+while len(seen) < 16:
+    e = keys.events.get()
+    if e:
+        seen.append((e.key_number, e.pressed))
+print("events", seen)
+""",
+    "wait ready\n"
+    + "".join("press %s\nsleep 60\nrelease %s\nsleep 60\n" % (n, n) for n in ABXY * 2),
+    "events",
+    "[pins]\n"
+    + "".join('SW_%s = "GPIO%d"\n' % (n, 4 + i) for i, n in enumerate(ABXY))
+    + "[gamepad]\n"
+    + "".join('%s = "pin=SW_%s"\n' % (n, n) for n in ABXY),
+)
+check(
+    "keypad's queue read while the tick fills it: whole events, in order",
+    "events %s" % [(k, p) for k in (0, 1, 2, 3) * 2 for p in (True, False)] in out,
+    out,
+)
 print("DONE")

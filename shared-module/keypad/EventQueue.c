@@ -6,6 +6,7 @@
 
 #include "shared-bindings/keypad/Event.h"
 #include "shared-bindings/keypad/EventQueue.h"
+#include "shared-bindings/microcontroller/__init__.h"
 #include "shared-bindings/supervisor/__init__.h"
 #include "shared-module/keypad/EventQueue.h"
 
@@ -28,13 +29,18 @@ void common_hal_keypad_eventqueue_construct(keypad_eventqueue_obj_t *self, size_
 }
 
 bool common_hal_keypad_eventqueue_get_into(keypad_eventqueue_obj_t *self, keypad_event_obj_t *event) {
+    // The scan in the tick writes an event in two parts: read both with it held off.
+    common_hal_mcu_disable_interrupts();
     int encoded_event = ringbuf_get16(&self->encoded_events);
+    mp_obj_t ticks = mp_const_none;
+    if (encoded_event != -1) {
+        ringbuf_get_n(&self->encoded_events, (uint8_t *)&ticks, sizeof(ticks));
+    }
+    common_hal_mcu_enable_interrupts();
     if (encoded_event == -1) {
         return false;
     }
 
-    mp_obj_t ticks;
-    ringbuf_get_n(&self->encoded_events, (uint8_t *)&ticks, sizeof(ticks));
     // "Construct" using the existing event.
     common_hal_keypad_event_construct(event, encoded_event & EVENT_KEY_NUM_MASK, encoded_event & EVENT_PRESSED, ticks);
     return true;
@@ -65,8 +71,10 @@ void common_hal_keypad_eventqueue_set_overflowed(keypad_eventqueue_obj_t *self, 
 }
 
 void common_hal_keypad_eventqueue_clear(keypad_eventqueue_obj_t *self) {
+    common_hal_mcu_disable_interrupts();
     ringbuf_clear(&self->encoded_events);
     common_hal_keypad_eventqueue_set_overflowed(self, false);
+    common_hal_mcu_enable_interrupts();
 }
 
 size_t common_hal_keypad_eventqueue_get_length(keypad_eventqueue_obj_t *self) {

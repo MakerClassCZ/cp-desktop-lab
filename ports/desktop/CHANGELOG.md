@@ -37,6 +37,11 @@
 
 ### Fixed
 
+- `keypad` gave events with key numbers that no key has (`<Event: key_number 32319 pressed>`) and
+  stray releases when a program read `events` in a tight loop: the timer thread queues each event
+  in two parts and the VM could read between them. Reading and clearing the queue now hold the
+  timer thread off, as the scan does.
+
 - On a handheld's single screen the board panel opened as a second window: under KMS/DRM (a Miyoo
   Flip) every button press flashed an old frame over the display, under Mali's fbdev (an Anbernic
   RG28XX) the program crashed at the start. The panel stays closed on these screens now; its parts, the trace and the panel's lines work as without a window.

@@ -10,6 +10,7 @@
 #include "shared-bindings/keypad/Keys.h"
 #include "shared-bindings/keypad/KeyMatrix.h"
 #include "shared-bindings/keypad/ShiftRegisterKeys.h"
+#include "shared-bindings/microcontroller/__init__.h"
 #include "shared-bindings/supervisor/__init__.h"
 #include "supervisor/port.h"
 #include "supervisor/shared/lock.h"
@@ -18,6 +19,7 @@
 supervisor_lock_t keypad_scanners_linked_list_lock;
 static void keypad_scan_now(keypad_scanner_obj_t *self, uint64_t now);
 static void keypad_scan_maybe(keypad_scanner_obj_t *self, uint64_t now);
+static void keypad_scan_now_from_vm(keypad_scanner_obj_t *self);
 
 void keypad_tick(void) {
     // Fast path. Return immediately there are no scanners.
@@ -98,12 +100,19 @@ void keypad_start_common(keypad_scanner_obj_t *self, keypad_eventqueue_obj_t *ev
 
     // Add self to the list of active keypad scanners.
     keypad_register_scanner(self);
-    keypad_scan_now(self, port_get_raw_ticks(NULL));
+    keypad_scan_now_from_vm(self);
 }
 
 static void keypad_scan_now(keypad_scanner_obj_t *self, uint64_t now) {
     self->next_scan_ticks = now + self->interval_ticks;
     self->funcs->scan_now(self, supervisor_ticks_ms());
+}
+
+// Off the tick, which may be scanning the same scanner into the same queue.
+static void keypad_scan_now_from_vm(keypad_scanner_obj_t *self) {
+    common_hal_mcu_disable_interrupts();
+    keypad_scan_now(self, port_get_raw_ticks(NULL));
+    common_hal_mcu_enable_interrupts();
 }
 
 static void keypad_scan_maybe(keypad_scanner_obj_t *self, uint64_t now) {
@@ -134,7 +143,7 @@ void common_hal_keypad_generic_reset(void *self_in) {
     keypad_scanner_obj_t *self = self_in;
     size_t key_count = common_hal_keypad_generic_get_key_count(self);
     memset(self->debounce_counter, -self->debounce_threshold, key_count);
-    keypad_scan_now(self, port_get_raw_ticks(NULL));
+    keypad_scan_now_from_vm(self);
 }
 
 void common_hal_keypad_deinit_core(void *self_in) {
