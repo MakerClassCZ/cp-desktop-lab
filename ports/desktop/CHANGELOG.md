@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- `measure.py` takes a module as its file or package folder (`mylibs/*.mpy`), searched before
+  `--lib`, and `--recurse` also measures each library the modules import
+  ([Measuring RAM](docs/measuring-ram.md)).
+
 ### Changed
 
 - The Pico bridge takes up to 4 KB per USB transfer in place of one 64-byte packet: USB from the

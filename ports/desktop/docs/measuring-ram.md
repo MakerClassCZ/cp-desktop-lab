@@ -40,6 +40,10 @@ Bytes of RAM:
   number of names a program has, because the table of names grows in big steps.
 - **with its imports**: also the libraries it imports, which are listed after it.
 
+A module can also be given as its file or package folder, which is then searched before `--lib`:
+`python measure.py mylibs/*.mpy --lib path/to/bundle/lib --board pybadge`. `--lib` may be repeated.
+`--recurse` also measures each library the modules import, one row each.
+
 Boards (`--board`):
 
 | Chip | Boards |
@@ -84,7 +88,7 @@ the next one cleans up.
 How exact it is: with 12 libraries the Lab gave the same number as a Feather ESP32-S3 TFT for 11,
 was within 16 bytes of a Circuit Playground Express and within 128 bytes of a PyBadge (the boards
 ran development builds of 11.0.0 from around beta.0, with profiles of those builds; the profiles of
-11.0.0-beta.0 now in the Lab gave the same numbers for four libraries tried again). Whether a whole
+11.0.0 now in the Lab give the same numbers within a few bytes). Whether a whole
 program fits, only the board can say. `--json` prints the results for a script.
 
 Next: [Controlling the program](automation.md) · [Debugging](debugging.md)

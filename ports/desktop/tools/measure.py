@@ -487,9 +487,42 @@ def measure(where, libraries, module, parts=False):
     return first, run(deps, *([True] if parts else [])) if deps or parts else first, files
 
 
+def module_args(args, lib):
+    """(module names, library directories): a path such as mylibs/x.mpy is module x, its folder searched first."""
+    names, dirs = [], []
+    for a in args:
+        if a.endswith(".mpy") or "/" in a or os.sep in a:
+            path = a.rstrip("/" + os.sep)
+            names.append(os.path.basename(path).removesuffix(".mpy"))
+            d = os.path.dirname(path) or "."
+            if d not in dirs:
+                dirs.append(d)
+        else:
+            names.append(a)
+    return names, dirs + [d for d in lib or ["lib", "."] if d not in dirs]
+
+
+def measure_all(where, libraries, modules, parts=False, recurse=False):
+    """[(module, plain import, with its dependencies first, files)]; with recurse, also the libraries they import."""
+    rows, queue, seen = [], list(modules), set(modules)
+    while queue:
+        m = queue.pop(0)
+        row = (m, *measure(where, libraries, m, parts))
+        rows.append(row)
+        if recurse:
+            for x in row[1]["new"]:
+                top = x.split(".")[0]
+                if top not in seen and libraries.files(top):
+                    seen.add(top)
+                    queue.append(top)
+    return rows
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="measure.py", description=__doc__.split("\n")[0])
-    ap.add_argument("module", nargs="+")
+    ap.add_argument(
+        "module", nargs="+", help="a module's name, or its .mpy file or package folder"
+    )
     ap.add_argument(
         "--lib",
         action="append",
@@ -513,15 +546,19 @@ def main(argv=None):
     ap.add_argument(
         "--parts", action="store_true", help="what each class and function takes (--board only)"
     )
+    ap.add_argument(
+        "--recurse", action="store_true", help="also measure each library the modules import"
+    )
     ap.add_argument("--html", metavar="FILE", help="the same as a page with a map, for one module")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     parts = a.parts or a.html is not None
     if parts and a.device:
         ap.error("--parts and --html need --board")
-    if a.html and len(a.module) != 1:
+    if a.html and (len(a.module) != 1 or a.recurse):
         ap.error("--html is for one module")
-    libraries = Libraries(a.lib or ["lib", "."])
+    a.module, dirs = module_args(a.module, a.lib)
+    libraries = Libraries(dirs)
     if a.board:
         profile = a.board
         if not os.path.isfile(profile):
@@ -546,10 +583,10 @@ def main(argv=None):
                 )
                 raise SystemExit(f"no profile named {a.board}; boards: {', '.join(known)}")
         where = Lab(profile, a.programs or [HERE])
-        rows = [(m, *measure(where, libraries, m, parts)) for m in a.module]
+        rows = measure_all(where, libraries, a.module, parts, a.recurse)
     else:
         with Device(a.device, a.port) as where:
-            rows = [(m, *measure(where, libraries, m)) for m in a.module]
+            rows = measure_all(where, libraries, a.module, recurse=a.recurse)
     if a.board:
         frozen = {x.split("/")[0].removesuffix(".py") for x in where.profile["frozen"]}
         for m, f, _, _ in rows:

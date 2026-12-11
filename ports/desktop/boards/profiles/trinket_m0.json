@@ -1,8 +1,8 @@
 {
  "format": 1,
  "board": "trinket_m0",
- "version": "11.0.0-beta.0",
- "commit": "77d5ccfb28e8abf8ac88a04c27b922d2d8e67b8b",
+ "version": "11.0.0",
+ "commit": "490c2d0460ba38a6e25a71f16db35cf96d3fe7e5",
  "language": "en_US",
  "variables": [],
  "pointer_bytes": 4,
@@ -54,7 +54,7 @@
   "usb_midi"
  ],
  "frozen": [],
- "names_sha256": "2fb5bf03ef294a38",
+ "names_sha256": "fddeb5d49d6d53e9",
  "names": [
   "",
   "\n",
@@ -412,6 +412,7 @@
   "insert",
   "int",
   "interface_name",
+  "internal_memory",
   "intersection",
   "intersection_update",
   "ioctl",
