@@ -63,6 +63,64 @@ def check(name, ok, detail=""):
     print(("PASS " if ok else "FAIL ") + name + ("" if ok else "  " + str(detail)[-500:]))
 
 
+with tempfile.TemporaryDirectory() as d:
+    mine = os.path.join(d, "mylibs")
+    os.makedirs(os.path.join(mine, "zq_pkg"))
+    for f in ("zq_a.mpy", "zq_b.mpy", os.path.join("zq_pkg", "__init__.mpy")):
+        open(os.path.join(mine, f), "wb").close()
+    names, dirs = measure.module_args(
+        [
+            os.path.join(mine, "zq_a.mpy"),
+            os.path.join(mine, "zq_b.mpy"),
+            mine + os.sep + "zq_pkg" + os.sep,
+            "zq_c",
+        ],
+        ["lib"],
+    )
+    check(
+        "file names: .mpy and the folder are dropped",
+        names == ["zq_a", "zq_b", "zq_pkg", "zq_c"],
+        names,
+    )
+    check("file names: their folder is searched first", dirs == [mine, "lib"], dirs)
+    check(
+        "plain names: the default folders", measure.module_args(["x"], []) == (["x"], ["lib", "."])
+    )
+
+    class Fake:
+        """Imports: zq_a imports zq_b and board; zq_b imports zq_a (a cycle) and zq_pkg.sub."""
+
+        name = "fake"
+        IMPORTS = {
+            "zq_a": ["zq_b", "board"],
+            "zq_b": ["zq_a", "zq_pkg", "zq_pkg.sub"],
+            "zq_pkg": [],
+        }
+
+        def run(self, probe, files, *more):
+            top = next(f.split("/")[0].removesuffix(".mpy") for f in files)
+            return {
+                "kept": 100,
+                "own": 50,
+                "err": None,
+                "free": 0,
+                "new": [top] + self.IMPORTS[top],
+            }
+
+    libraries = measure.Libraries([mine])
+    rows = measure.measure_all(Fake(), libraries, ["zq_a"], recurse=True)
+    check(
+        "--recurse: each library it imports once",
+        [r[0] for r in rows] == ["zq_a", "zq_b", "zq_pkg"],
+        [r[0] for r in rows],
+    )
+    rows = measure.measure_all(Fake(), libraries, ["zq_a"])
+    check(
+        "without --recurse: only the module",
+        [r[0] for r in rows] == ["zq_a"],
+        [r[0] for r in rows],
+    )
+
 probe = """import os
 out = {"top": sorted(os.listdir("/measure_lib")), "lib": sorted(os.listdir("/measure_lib/pkg")), "big": None}
 data = open("/measure_lib/pkg/a_rather_long_file_name.bin", "rb").read()

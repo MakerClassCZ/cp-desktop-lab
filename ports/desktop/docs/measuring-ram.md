@@ -40,6 +40,10 @@ Bytes of RAM:
   number of names a program has, because the table of names grows in big steps.
 - **with its imports**: also the libraries it imports, which are listed after it.
 
+A module can also be given as its file or package folder, which is then searched before `--lib`:
+`python measure.py mylibs/*.mpy --lib path/to/bundle/lib --board pybadge`. `--lib` may be repeated.
+`--recurse` also measures each library the modules import, one row each.
+
 Boards (`--board`):
 
 | Chip | Boards |

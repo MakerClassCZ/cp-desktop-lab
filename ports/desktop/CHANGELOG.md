@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- `measure.py` takes a module as its file or package folder (`mylibs/*.mpy`), searched before
+  `--lib`, and `--recurse` also measures each library the modules import
+  ([Measuring RAM](docs/measuring-ram.md)).
+
 ### Changed
 
 - `--fast-display`: with SPI on, pin writes and SPI writes go to the Pico bridge in compressed
