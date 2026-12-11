@@ -303,11 +303,12 @@ try:
         check(
             "refused: %s (no answer, hung up)" % what, closed and got == b"", (closed, got[:200])
         )
+    # Nothing sent after launch: a request left unread when the adapter hangs up makes the close
+    # a reset, and Windows then drops the error response before the client reads it.
     closed, got = refused(
         "launch",
         request(1, "initialize"),
         request(2, "launch", {"token": "wrong"}),
-        request(3, "setBreakpoints", BREAKPOINT),
     )
     answers = [json.loads(m) for m in re.split(rb"Content-Length: \d+\r\n\r\n", got) if m]
     check(
