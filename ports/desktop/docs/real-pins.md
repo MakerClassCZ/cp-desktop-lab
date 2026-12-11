@@ -152,18 +152,15 @@ clock does.
 
 `--fast-display` makes a display on the bridge's SPI refresh faster, with the same program:
 displayio sends its areas in bigger pieces, and while SPI is on, the pin writes and SPI writes
-gather into batches that go to the bridge compressed when that halves them (display data does: a
-plain colour, text, tiles, a driver's CS and DC pins). The Pico inflates them on both cores while
-it sends. The pins, the pixels and their order are the same, so the display cannot tell; a pin the
+gather into batches that go to the bridge compressed with LZ4 when that makes them smaller (display
+data mostly does: a plain colour, text, tiles, a driver's CS and DC pins). The Pico unpacks them
+on both cores while it sends. The pins, the pixels and their order are the same, so the display cannot tell; a pin the
 program sets after a write is set after the write's last byte, and a pin read or a `time.sleep()`
 sends everything before it. On a PicoPad (RP2040, ST7789 320x240 at 62.5 MHz), Windows, without and
-with it: a full displayio refresh 384 → 41 ms, adafruit_rgb_display's `fill()` 344 → 60 ms and
-`pixel()` 1.0 → 0.17 ms, picowing (picogame) 19.5 → 96 frames a second. It needs bridge firmware
-newer than 1.0: firmware 1.1's writes go compressed one by one (SPI_WRITE_Z), the batches need
-the next one (SPI_BATCH_Z), and older firmware gets them plain. In VS Code it goes in the launch
-configuration's `"args": ["--fast-display"]`; the MCP server's `launch` takes it in `args` too. A
-photo shrinks less than that in most places and goes mostly plain: the Pico inflates it slower
-than USB brings it.
+with it: a full displayio refresh 242 → 25 ms, adafruit_rgb_display's `fill()` 235 → 28 ms and
+`pixel()` 0.95 → 0.1 ms, a 320x240 photo 177 → 96 ms (a photo shrinks to about half, so USB sets
+its pace). In VS Code it goes in the launch configuration's `"args": ["--fast-display"]`; the MCP
+server's `launch` takes it in `args` too.
 
 With several bridges plugged in the program does not start but lists them;
 `--board pico=SERIAL` picks one, and `--list-boards` shows each one's serial number. A Pico with

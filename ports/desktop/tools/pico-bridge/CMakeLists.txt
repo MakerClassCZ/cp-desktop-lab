@@ -20,10 +20,9 @@ else()
 endif()
 
 add_executable(pico_bridge main.c usb_descriptors.c gpio.c i2c.c spi.c frame.c adc.c pwm.c neopixel.c
-    uart.c edges.c encoder.c pulse.c onewire.c counter.c spi_z.c
-    ${CMAKE_CURRENT_LIST_DIR}/../../../../lib/uzlib/tinflate.c)
+    uart.c edges.c encoder.c pulse.c onewire.c counter.c spi_z.c unlz4.c)
 pico_generate_pio_header(pico_bridge ${CMAKE_CURRENT_LIST_DIR}/ws2812.pio)
-target_include_directories(pico_bridge PRIVATE ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/../../../../lib/uzlib)
+target_include_directories(pico_bridge PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 target_compile_definitions(pico_bridge PRIVATE PB_BOARD=${PB_BOARD})
 target_link_libraries(pico_bridge pico_stdlib pico_unique_id hardware_i2c hardware_spi hardware_dma pico_multicore hardware_adc hardware_pwm hardware_pio hardware_uart tinyusb_device tinyusb_board)
 

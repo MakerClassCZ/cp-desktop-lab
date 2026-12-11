@@ -5,7 +5,7 @@ it keeps, an I2C bus with devices at `present` addresses, an SPI bus that record
 The program opens .path (CIRCUITPY_PICO_BRIDGE=path) as it would the real CDC 0.
 """
 
-import os, select, sys, threading, time, tty, zlib
+import os, select, sys, threading, time, tty
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 # Beside the tests when ci-test.sh copied them, else in the port's tools.
@@ -38,10 +38,9 @@ class FakeBridge:
         self.present = set(present)
         self.close_after = close_after  # stop answering and close after this many requests
         self.silent = silent  # never answer (a Pico with other firmware)
-        self.spi_writes_z = 0  # SPI_WRITE_Z requests
         self.spi_batches = 0  # SPI_BATCH_Z requests
         self.events = []  # ("pin", pin, level) and ("spi", bytes) in the order they happened
-        self.z_error = pb.OK  # a broken SPI_WRITE_Z's status, for the next SPI_STOP
+        self.z_error = pb.OK  # a broken SPI_BATCH_Z's status, for the next SPI_STOP
         self.fail_spi_write = fail_spi_write  # the Nth SPI_WRITE (from 1) answers BAD_ARG
         self.levels = [0] * 30
         self.outputs = set()
@@ -141,9 +140,7 @@ class FakeBridge:
         if cmd == pb.HELLO:
             caps = self.caps | (pb.CAP_BLE if self.board in (1, 3) else 0)
             return bytes([pb.OK, self.version, self.board]) + caps.to_bytes(4, "little")
-        need = {pb.SPI_WRITE_Z: pb.CAP_SPI_Z, pb.SPI_BATCH_Z: pb.CAP_SPI_BATCH}.get(
-            cmd, pb.CAP_OF.get(cmd & 0xF0, pb.CAP_GPIO)
-        )
+        need = {pb.SPI_BATCH_Z: pb.CAP_SPI_BATCH}.get(cmd, pb.CAP_OF.get(cmd & 0xF0, pb.CAP_GPIO))
         if not self.caps & need:
             return bytes([pb.BAD_COMMAND])
         if cmd == pb.RESET:
@@ -213,10 +210,7 @@ class FakeBridge:
         if cmd == pb.SPI_BATCH_Z:
             self.spi_batches += 1
             want = int.from_bytes(p[:2], "little")
-            try:
-                data = zlib.decompress(p[2:], -15)
-            except zlib.error:
-                data = b""
+            data = pb.unlz4(p[2:]) or b""
             if len(data) != want or want > 4096 or not self.spi_pins:
                 self.z_error = pb.BAD_ARG
                 return OK
@@ -234,18 +228,6 @@ class FakeBridge:
                     break
                 self._spi(data[at + 3 : at + 3 + n])
                 at += 3 + n
-            return OK
-        if cmd == pb.SPI_WRITE_Z:
-            self.spi_writes_z += 1
-            want = int.from_bytes(p[:2], "little")
-            try:
-                data = zlib.decompress(p[2:], -15)
-            except zlib.error:
-                data = None
-            if data is None or len(data) != want or want > 4096:
-                self.z_error = pb.BAD_ARG
-                return OK
-            self._spi(data)
             return OK
         if cmd == pb.SPI_TRANSFER:
             n = int.from_bytes(p[1:3], "little")

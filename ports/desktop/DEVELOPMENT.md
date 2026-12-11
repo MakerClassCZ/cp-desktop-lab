@@ -211,7 +211,9 @@ version 3 it was 500 KB/s: TinyUSB's CDC took one 64-byte packet per transfer, r
 same), endpoint buffer or USB IRQ in RAM changed that. `CFG_TUD_CDC_RX_NEED_ZLP` makes a transfer
 4 KB, double-buffered and ended by a short packet; the hosts send no zero-length packet, so
 `serial_host_write()` and `bridge.write()` split a write of 64*n bytes in two. That holds for CDC 1
-(Bluetooth) too: its ACL packets are up to 256 bytes. On the W boards CDC 1 is the Bluetooth controller that the HCI bridge firmware
+(Bluetooth) too: its ACL packets are up to 256 bytes. `--fast-display` batches go as LZ4 blocks
+(lz4hc level 9 from `lib/lz4` on the PC, `unlz4.c` on the Pico): deflate, the earlier choice,
+packs a photo a quarter smaller, but the RP2040 inflates it slower than USB brings it. On the W boards CDC 1 is the Bluetooth controller that the HCI bridge firmware
 used to be (checked on a Pico W: its own address, a scan, pins at the same time). Next stages (design in
 `docs/superpowers/specs/2026-11-02-pico-bridge-design.md`): analog, PWM, UART, NeoPixel, pulses,
 encoder; then u2if on a HID interface for Blinka.

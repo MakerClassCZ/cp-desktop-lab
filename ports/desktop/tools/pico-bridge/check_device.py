@@ -4,7 +4,7 @@ Without PORT it takes the bridge's CDC 0 by VID:PID (pyserial). A wire from GP2 
 loopback line meaningful; without it GP3 reads its pull-down (0).
 """
 
-import os, sys, time, zlib
+import os, sys, time
 
 import serial
 from serial.tools import list_ports
@@ -142,27 +142,24 @@ def check_spi(b, caps):
             n += 1
         ok = all(p[:1] == bytes([pb.OK]) for p in b.replies(n))
     fps = frames / (time.perf_counter() - t)
-    # USB is the limit: about 500 KB/s from Windows, 4.3 fps here.
+    # USB is the limit: about 950 KB/s from Windows to an RP2040.
     check("240x240 RGB565 frames: %.1f fps, at least 4" % fps, ok and fps >= 4)
-    if caps & pb.CAP_SPI_Z:
-        # The same frames compressed (raw deflate, each chunk on its own).
-        co = zlib.compressobj(1, zlib.DEFLATED, -12)
-        z = (
-            (pb.PAYLOAD_MAX).to_bytes(2, "little")
-            + co.compress(frame[: pb.PAYLOAD_MAX])
-            + co.flush()
-        )
+    if caps & pb.CAP_SPI_BATCH:
+        # The same frames as SPI_BATCH_Z: one SPI record of 4093 bytes per batch, LZ4.
+        piece = pb.PAYLOAD_MAX - 3
+        rec = bytes([pb.BATCH_SPI]) + piece.to_bytes(2, "little") + frame[:piece]
+        z = len(rec).to_bytes(2, "little") + pb.lz4(rec)
         t = time.perf_counter()
         for _ in range(frames):
             n = 0
-            for at in range(0, len(frame), pb.PAYLOAD_MAX):
-                b.send(pb.SPI_WRITE_Z, z)
+            for at in range(0, len(frame), piece):
+                b.send(pb.SPI_BATCH_Z, z)
                 n += 1
             ok = all(p[:1] == bytes([pb.OK]) for p in b.replies(n))
         ok = ok and b.call(pb.GPIO_READ, bytes([2]))[0] == pb.OK  # waits until they are out
         fps = frames / (time.perf_counter() - t)
         check("the same frames compressed: %.1f fps, at least 10" % fps, ok and fps >= 10)
-        b.call(pb.SPI_WRITE_Z, (100).to_bytes(2, "little") + bytes([0xFF, 0xFF]))
+        b.call(pb.SPI_BATCH_Z, (100).to_bytes(2, "little") + bytes([0xFF, 0xFF]))
         check(
             "a broken compressed write: SPI deinit says so", b.call(pb.SPI_STOP)[0] == pb.BAD_ARG
         )

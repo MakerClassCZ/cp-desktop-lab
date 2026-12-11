@@ -39,12 +39,12 @@ void pb_spi_off(void);
 struct spi_inst *pb_spi_bus(void);      // NULL when SPI is off
 void pb_spi_finish(void);
 
-// spi_z.c: PB_SPI_WRITE_Z.
+// spi_z.c: PB_SPI_BATCH_Z.
 void pb_z_init(void);
 void pb_z_pump(void);                   // from the main loop
 void pb_z_drain(void);                  // before any other request
 uint8_t pb_z_take_error(void);
-size_t pb_z_write(const uint8_t *in, size_t len, uint8_t *out, bool batch);
+size_t pb_z_write(const uint8_t *in, size_t len, uint8_t *out);
 void pb_pwm_off(void);
 void pb_uart_off(void);
 void pb_encoder_off(void);

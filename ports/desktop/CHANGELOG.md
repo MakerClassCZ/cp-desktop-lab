@@ -11,13 +11,13 @@
   firmware and asks for the new `.uf2`. Every serial port write of 64·n bytes now goes as two, as
   the bridge ends a transfer only on a short packet.
 
-- `--fast-display`: with SPI on, pin writes and SPI writes go to the Pico bridge in compressed
-  batches (`PB_SPI_BATCH_Z`, new bridge firmware; 1.1's firmware gets the writes compressed one by
-  one as before). A display driver that sets CS and DC around every small write, as
-  adafruit_rgb_display does, now gains as displayio does: on a PicoPad `fill()` 130 → 60 ms and
-  `pixel()` 1.15 → 0.17 ms; picowing 69 → 96 frames a second. A write goes compressed only when
-  that halves it: the bridge inflates a photo slower than USB brings it plain
-  ([Real pins with a Pico](docs/real-pins.md#real-pins-with-a-pico---board-pico)).
+- `--fast-display`: with SPI on, pin writes and SPI writes go to the Pico bridge in batches
+  compressed with LZ4 (`PB_SPI_BATCH_Z`, new bridge firmware), in place of SPI writes compressed
+  one by one with deflate. A display driver that sets CS and DC around every small write, as
+  adafruit_rgb_display does, now gains as displayio does, and the Pico unpacks LZ4 several times
+  faster than it inflated deflate, so a photo gains too. On a PicoPad (Windows), against 1.1:
+  `fill()` 130 → 28 ms, `pixel()` 1.15 → 0.1 ms, a full displayio refresh 41 → 25 ms, a photo
+  255 → 96 ms ([Real pins with a Pico](docs/real-pins.md#real-pins-with-a-pico---board-pico)).
 
 ## 1.1.0
 

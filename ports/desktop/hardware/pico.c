@@ -14,10 +14,11 @@
 #include "py/mperrno.h"
 #include "supervisor/port.h"
 
-#include "deflate.h"
 #include "desktop_port.h"
 #include "frame.h"
 #include "pico.h"
+#define LZ4_HC_STATIC_LINKING_ONLY
+#include "lib/lz4/lz4hc.h"
 #include "serial_host.h"
 
 #define REPLY_MS 2000                   // an SPI write of 4 KB at a slow clock is well inside this
@@ -75,7 +76,7 @@ static uint8_t _out[16384];
 static size_t _out_len;
 
 // --fast-display: pin writes and SPI writes gather here as PB_BATCH_* records and go as one
-// PB_SPI_BATCH_Z when that halves them, else as the plain requests.
+// PB_SPI_BATCH_Z (LZ4) when that is smaller, else as the plain requests.
 static uint8_t _batch[4096];
 static size_t _batch_len;
 static uint64_t _batch_since;           // desktop_host_ms() of its first record
@@ -245,8 +246,11 @@ static bool _seal(void) {
         return true;
     }
     _batch_len = 0;
-    size_t got = n >= BATCH_SMALLEST ? pb_deflate(_batch, n, z + 2, n / 2) : 0;
-    if (got > 0) {
+    // lz4hc level 9: the bridge unpacks any level as fast; a higher one costs the PC more.
+    static LZ4_streamHC_t hc;
+    int got = n >= BATCH_SMALLEST
+        ? LZ4_compress_HC_extStateHC(&hc, (const char *)_batch, (char *)z + 2, (int)n, (int)(sizeof(z) - 2), 9) : 0;
+    if (got > 0 && (size_t)got < n) {
         z[0] = n & 0xff;
         z[1] = n >> 8;
         return _send_now(PB_SPI_BATCH_Z, z, 2 + got);
@@ -672,19 +676,7 @@ static void _spi_deinit(void) {
     _spi_sent[5] = 0;
 }
 
-// --fast-display: a write goes compressed when it halves; the bridge inflates a photo slower than USB.
-#define SPI_Z_SMALLEST 256
-
 static bool _spi_write(const uint8_t *data, size_t n) {
-    static uint8_t z[PB_PAYLOAD_MAX];
-    if (desktop_options.fast_display && !_batch_on() && (_caps & PB_CAP_SPI_Z) && n >= SPI_Z_SMALLEST) {
-        size_t got = pb_deflate(data, n, z + 2, n / 2);
-        if (got > 0) {
-            z[0] = n & 0xff;
-            z[1] = n >> 8;
-            return pico_bridge_send(PB_SPI_WRITE_Z, z, 2 + got);
-        }
-    }
     return pico_bridge_send(PB_SPI_WRITE, data, n);
 }
 

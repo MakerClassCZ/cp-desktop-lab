@@ -10,7 +10,7 @@ through the environment:
   PICO_SPI_LOOP=GP10,GP11,GP12   SCK, MOSI, MISO of one SPI with MOSI wired to MISO
 """
 
-import os, subprocess, sys, time, zlib
+import os, subprocess, sys, time
 
 from harness import BIN, HEADLESS, T, Run, check, drive
 
@@ -255,14 +255,8 @@ def fake_fast_display():
         (
             ("--fast-display",),
             pb.CAP_ALL & ~pb.CAP_SPI_BATCH,
-            "z",
-            "--fast-display, firmware without SPI_BATCH_Z: SPI_WRITE_Z",
-        ),
-        (
-            ("--fast-display",),
-            pb.CAP_ALL & ~pb.CAP_SPI_Z & ~pb.CAP_SPI_BATCH,
             "plain",
-            "--fast-display, firmware without either: plain",
+            "--fast-display, firmware without SPI_BATCH_Z: plain",
         ),
         ((), pb.CAP_ALL, "plain", "without --fast-display: plain"),
     ):
@@ -270,7 +264,7 @@ def fake_fast_display():
         ok, text = fake_run(f, src, "sent", args=args)
         time.sleep(0.5)
         data = bytes(f.spi_data)
-        got = "batch" if f.spi_batches else "z" if f.spi_writes_z else "plain"
+        got = "batch" if f.spi_batches else "plain"
         check(
             "%s, and arrive whole and in order" % name,
             ok
@@ -330,7 +324,7 @@ def fake_fast_display():
             if c == pb.GPIO_WRITE and p[:1] == b"\x02":
                 at.append((t, k))
             elif c == pb.SPI_BATCH_Z:
-                at += [(t, k)] * zlib.decompress(p[2:], -15).count(bytes([pb.BATCH_PIN, 2]))
+                at += [(t, k)] * pb.unlz4(p[2:]).count(bytes([pb.BATCH_PIN, 2]))
         gap = at[-1][0] - at[-2][0] if len(at) >= 3 else 0
         check(
             "a pin write before a sleep reaches the bridge before it%s (%.2f s apart)"

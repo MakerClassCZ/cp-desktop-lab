@@ -163,9 +163,8 @@ size_t pb_handle_spi(uint8_t cmd, const uint8_t *in, size_t len, uint8_t *out) {
             }
             return 1 + want;
         }
-        case PB_SPI_WRITE_Z:
         case PB_SPI_BATCH_Z:
-            return pb_z_write(in, len, out, cmd == PB_SPI_BATCH_Z);
+            return pb_z_write(in, len, out);
         case PB_SPI_STOP:
             pb_spi_off();
             out[0] = pb_z_take_error();

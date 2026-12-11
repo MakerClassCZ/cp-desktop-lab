@@ -17,7 +17,8 @@
 // Versions: the host takes a bridge of PB_VERSION_OLDEST or newer and uses what HELLO's
 // capabilities say it has; a feature the bridge lacks raises an error asking for newer firmware.
 // A newer bridge only adds commands and capability bits, and never changes an existing one.
-// Version 4: a write of 64*n bytes stalls in the bridge until the next one (tusb_config.h).
+// Version 4: a write of 64*n bytes stalls in the bridge until the next one (tusb_config.h);
+// PB_SPI_BATCH_Z carries LZ4 in place of deflate, and SPI_WRITE_Z is gone.
 #define PB_VERSION 4                    // what this firmware speaks
 #define PB_VERSION_OLDEST 4             // the oldest the host talks to
 #define PB_PAYLOAD_MAX 4096
@@ -37,9 +38,9 @@
 #define PB_SPI_CONFIG 0x30              // sck, mosi, miso (0xff none), u32 hz, mode, bits -> status, u32 actual hz
 #define PB_SPI_WRITE 0x31               // data... -> status
 #define PB_SPI_TRANSFER 0x32            // fill, u16 len, out... (empty: fill goes out) -> status, data in
-#define PB_SPI_STOP 0x33              // -> status (also an earlier SPI_WRITE_Z's error)
-#define PB_SPI_WRITE_Z 0x34            // u16 len, raw deflate of len (<= 4096) bytes -> status (an earlier one's error)
-#define PB_SPI_BATCH_Z 0x35            // as SPI_WRITE_Z, the bytes are PB_BATCH_* records done in order
+#define PB_SPI_STOP 0x33              // -> status (also an earlier SPI_BATCH_Z's error)
+// 0x34 was SPI_WRITE_Z (raw deflate) before version 4.
+#define PB_SPI_BATCH_Z 0x35            // u16 len, an LZ4 block of len (<= 4096) bytes of PB_BATCH_* records -> status (an earlier one's error)
 #define PB_BATCH_SPI 0x00              // u16 len, data: SPI writes it
 #define PB_BATCH_PIN 0x01              // pin, level: GPIO_WRITE once the bytes before it are out
 #define PB_ADC_READ 0x40                // pin (GP26-28) -> status, u16 (12 bits)
@@ -119,5 +120,5 @@
 #define PB_CAP_PULSE (1u << 9)
 #define PB_CAP_ONEWIRE (1u << 10)
 #define PB_CAP_COUNT (1u << 11)
-#define PB_CAP_SPI_Z (1u << 12)         // PB_SPI_WRITE_Z
+// 1u << 12 was PB_SPI_WRITE_Z before version 4.
 #define PB_CAP_SPI_BATCH (1u << 13)     // PB_SPI_BATCH_Z
