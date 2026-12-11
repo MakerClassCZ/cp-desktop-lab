@@ -151,6 +151,24 @@ display's. `examples/gamepad` flies a ship with them, and `examples/picogame` th
 F12 or `kill -USR1` saves a screenshot, `screenshot-NNN.bmp` or the file named by
 `CIRCUITPY_SCREENSHOT`. The program saves one with `lab.screenshot()`.
 
+## A program as a handheld's port
+
+`tools/make_port.py` makes a CIRCUITPY drive a [PortMaster](https://portmaster.games) port, for
+the Linux handhelds that run it (a Miyoo Flip, an Anbernic RG28XX):
+
+```
+python3 tools/make_port.py examples/picogame/CIRCUITPY --title "CP Ship" --binary circuitpython-aarch64
+```
+
+`--binary` is the `circuitpython` program of the `circuitpython-linux-aarch64` package. The zip
+holds the launcher script and a folder with that program, the drive, a board file for the
+buttons (the PicoPad's, `--board-file` for another), `port.json`, `gameinfo.xml`, the licences
+(`--license NAME=FILE` adds the program's) and a 640x480 screenshot, taken from the drive run
+headless in this computer's lab (`--program`) or given with `--screenshot`. Copy it to
+PortMaster's `autoinstall` folder, or unpack it in the ports folder. The launcher takes
+PortMaster's settings for the handheld (its SDL and controller mapping, a rotated screen); START
+with SELECT or MENU quits.
+
 ## Network
 
 The host's network is a network interface like `wifi.radio`:
