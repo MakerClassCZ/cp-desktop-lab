@@ -103,6 +103,12 @@ int serial_host_read(serial_host_t *port, uint8_t *data, size_t len, int timeout
     return (int)n;
 }
 
+// A USB serial device may end a transfer on a short packet only (the Pico bridge, tusb_config.h)
+// and the hosts send no zero-length packet: a write of 64*n bytes goes as two.
+static size_t _chunk(size_t len) {
+    return len > 1 && len % 64 == 0 ? len - 1 : len;
+}
+
 int serial_host_write(serial_host_t *port, const uint8_t *data, size_t len, int timeout_ms) {
     size_t done = 0;
     while (done < len) {
@@ -111,7 +117,7 @@ int serial_host_write(serial_host_t *port, const uint8_t *data, size_t len, int 
         if (r <= 0) {
             break;
         }
-        ssize_t n = write(FD(port), data + done, len - done);
+        ssize_t n = write(FD(port), data + done, _chunk(len - done));
         if (n < 0) {
             if (errno == EAGAIN || errno == EINTR) {
                 continue;

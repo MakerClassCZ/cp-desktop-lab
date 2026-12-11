@@ -146,8 +146,9 @@ refused, `LED` with them. What works:
 There is no `board.I2C()`, `board.SPI()` or `board.UART()`, as on CircuitPython's Pico boards.
 
 Speed, measured on Windows with an RP2040: a pin write and read take 0.33 ms; a 240x240 RGB565
-frame over SPI takes about 270 ms (3.7 frames a second). USB carries about 500 KB/s here, which
-sets the frame rate more than the SPI clock does.
+frame over SPI takes about 270 ms (3.7 frames a second). USB carries about 950 KB/s here (bridge
+firmware of protocol version 4; 500 KB/s before), which sets the frame rate more than the SPI
+clock does.
 
 `--fast-display` makes a display on the bridge's SPI refresh faster, with the same program:
 displayio sends its areas in bigger pieces, and while SPI is on, the pin writes and SPI writes
@@ -167,9 +168,9 @@ than USB brings it.
 With several bridges plugged in the program does not start but lists them;
 `--board pico=SERIAL` picks one, and `--list-boards` shows each one's serial number. A Pico with
 other firmware (u2if, CircuitPython) is reported as such. The program takes a bridge of protocol
-version 3 or newer and uses what the bridge says it has: on older bridge firmware a module the
+version 4 or newer and uses what the bridge says it has: on older bridge firmware a module the
 firmware lacks (say `onewireio`) raises `NotImplementedError` asking for the new `.uf2`, and the
-rest keeps working; a bridge older than version 3 is refused. If the bridge is unplugged while a
+rest keeps working; a bridge older than version 4 is refused. If the bridge is unplugged while a
 program runs, the next pin or bus call raises `OSError: Pico bridge lost; restart the program`.
 Opening its serial port at 1200 baud puts the Pico back in its bootloader. `CIRCUITPY_PICO_BRIDGE=PORT` uses the
 bridge on that serial port without looking for it by its USB IDs.

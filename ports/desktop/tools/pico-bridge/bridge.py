@@ -1,8 +1,8 @@
 """The Pico bridge's protocol in Python (protocol.h, frame.c): for the tests and check_device.py."""
 
 VID, PID = 0xCAFE, 0x4005
-VERSION = 3  # what this firmware speaks
-VERSION_OLDEST = 3  # the oldest the host talks to; newer ones too, by their capabilities
+VERSION = 4  # what this firmware speaks
+VERSION_OLDEST = 4  # the oldest the host talks to; newer ones too, by their capabilities
 PAYLOAD_MAX = 4096
 
 HELLO, RESET = 0x00, 0x01
@@ -53,6 +53,15 @@ def encode(seq, cmd, payload=b""):
     if len(payload) > PAYLOAD_MAX:
         raise ValueError("payload over %d bytes" % PAYLOAD_MAX)
     return (len(payload) + 2).to_bytes(2, "little") + bytes([seq & 0xFF, cmd]) + bytes(payload)
+
+
+def write(port, data):
+    """data to a serial port: a write of 64*n bytes goes as two, as the bridge ends a transfer on a
+    short packet only and the hosts send no zero-length one."""
+    if len(data) > 1 and len(data) % 64 == 0:
+        port.write(data[:-1])
+        data = data[-1:]
+    port.write(data)
 
 
 class Reader:

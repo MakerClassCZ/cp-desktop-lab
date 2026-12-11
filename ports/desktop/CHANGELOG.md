@@ -4,6 +4,13 @@
 
 ### Changed
 
+- The Pico bridge takes up to 4 KB per USB transfer in place of one 64-byte packet: USB from the
+  computer to the Pico carries about 950 KB/s, twice as much, and a program that sends much to the
+  bridge is faster without `--fast-display` too (a full displayio refresh on a PicoPad
+  387 → 242 ms). It needs the new bridge firmware (protocol version 4); the lab refuses older
+  firmware and asks for the new `.uf2`. Every serial port write of 64·n bytes now goes as two, as
+  the bridge ends a transfer only on a short packet.
+
 - `--fast-display`: with SPI on, pin writes and SPI writes go to the Pico bridge in compressed
   batches (`PB_SPI_BATCH_Z`, new bridge firmware; 1.1's firmware gets the writes compressed one by
   one as before). A display driver that sets CS and DC around every small write, as

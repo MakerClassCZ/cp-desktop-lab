@@ -32,7 +32,7 @@ class Bridge:
 
     def send(self, cmd, payload=b""):
         self.seq = (self.seq + 1) & 0xFF
-        self.s.write(pb.encode(self.seq, cmd, payload))
+        pb.write(self.s, pb.encode(self.seq, cmd, payload))
         self.waiting.append(self.seq)
 
     def replies(self, n):

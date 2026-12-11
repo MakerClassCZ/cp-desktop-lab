@@ -19,3 +19,7 @@
 #define CFG_TUD_CDC_RX_BUFSIZE 16384
 #define CFG_TUD_CDC_TX_BUFSIZE 2048
 #define CFG_TUD_CDC_EP_BUFSIZE 512
+// Receive up to 4 KB per transfer, ended by a short packet: twice the throughput of one packet per
+// transfer. A host write of 64*n bytes must go as two, as the hosts send no zero-length packet.
+#define CFG_TUD_CDC_RX_EPSIZE 4096
+#define CFG_TUD_CDC_RX_NEED_ZLP 1

@@ -205,9 +205,13 @@ one when it is plugged in; `tests/bench_pico.py` measures. Build the firmware wi
 `cmake -S tools/pico-bridge -B build -DPICO_BOARD=pico` (or `pico_w`, `pico2`, `pico2_w`), the
 SDK paths as for the HCI bridge (see the CI job `pico-bridge`).
 
-The USB link is the limit: about 500 KB/s from Windows to an RP2040, the same with no SPI at all,
-so a full 240x240 frame takes about 270 ms. Raising TinyUSB's endpoint buffer from 64 to 512 bytes
-gained about 10 %. On the W boards CDC 1 is the Bluetooth controller that the HCI bridge firmware
+The USB link is the limit: about 950 KB/s from Windows to an RP2040 or RP2350. Up to protocol
+version 3 it was 500 KB/s: TinyUSB's CDC took one 64-byte packet per transfer, re-armed from
+`tud_task()`, and the Pico refused (NAKed) the packets in between; no hub, driver (WinUSB was the
+same), endpoint buffer or USB IRQ in RAM changed that. `CFG_TUD_CDC_RX_NEED_ZLP` makes a transfer
+4 KB, double-buffered and ended by a short packet; the hosts send no zero-length packet, so
+`serial_host_write()` and `bridge.write()` split a write of 64*n bytes in two. That holds for CDC 1
+(Bluetooth) too: its ACL packets are up to 256 bytes. On the W boards CDC 1 is the Bluetooth controller that the HCI bridge firmware
 used to be (checked on a Pico W: its own address, a scan, pins at the same time). Next stages (design in
 `docs/superpowers/specs/2026-11-02-pico-bridge-design.md`): analog, PWM, UART, NeoPixel, pulses,
 encoder; then u2if on a HID interface for Blinka.
