@@ -9,7 +9,7 @@
   ([Measuring RAM](docs/measuring-ram.md)).
 
 - On a handheld's single screen (KMS/DRM on a Miyoo Flip, Mali fbdev on an Anbernic RG28XX),
-  SELECT and START held together on the game controller end the program, as closing the window
+  START held with SELECT or MENU on the game controller ends the program, as closing the window
   does on a desktop ([Running the lab](docs/running.md#display-buttons-and-sound)).
 
 ### Changed

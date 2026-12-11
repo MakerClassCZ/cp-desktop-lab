@@ -102,7 +102,8 @@ draws a flat line. Such a program needs the sleep it should have had on the boar
 `displayio`, `terminalio` and `picogame` draw into it. SDL2 picks the window system on a desktop
 and KMS/DRM or Mali's fbdev on a handheld. These have one screen, the display's, so the board panel
 stays closed there; its parts, the trace and the panel's lines work as without a window. With
-no window to close there, SELECT and START held together on the game controller end the program.
+no window to close there, START held with SELECT or MENU on the game controller ends the program
+(a mapping may swap SELECT and MENU, as PortMaster's does on an Anbernic RG28XX).
 `settings.toml` sets it up:
 
 | key | default | meaning |

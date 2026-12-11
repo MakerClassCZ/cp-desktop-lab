@@ -181,11 +181,12 @@ bool desktop_sdl_init(uint32_t subsystems) {
     return true;
 }
 
-// SELECT and START held together on one controller.
+// SELECT or MENU held with START on one controller (some mappings swap SELECT and MENU).
 static bool _quit_held(SDL_JoystickID which) {
     SDL_GameController *pad = SDL_GameControllerFromInstanceID(which);
-    return pad != NULL && SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_BACK)
-           && SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_START);
+    return pad != NULL && SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_START)
+           && (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_BACK)
+               || SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_GUIDE));
 }
 
 bool desktop_sdl_one_screen(void) {
