@@ -15,7 +15,7 @@
 
 // Start SDL subsystems (SDL_INIT_VIDEO, SDL_INIT_AUDIO, ...); false and a message if SDL cannot.
 bool desktop_sdl_init(uint32_t subsystems);
-// A handheld's single screen (KMS/DRM): no second window, SELECT+START ends the program.
+// A handheld's single screen (KMS/DRM, Mali fbdev): no second window, SELECT+START quits.
 bool desktop_sdl_one_screen(void);
 
 // How a new window appears; set before the first show.

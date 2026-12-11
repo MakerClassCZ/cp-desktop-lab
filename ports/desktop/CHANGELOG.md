@@ -8,9 +8,9 @@
   `--lib`, and `--recurse` also measures each library the modules import
   ([Measuring RAM](docs/measuring-ram.md)).
 
-- On a handheld's KMS/DRM screen (a Miyoo Flip), SELECT and START held together on the game
-  controller end the program, as closing the window does on a desktop
-  ([Running the lab](docs/running.md#display-buttons-and-sound)).
+- On a handheld's single screen (KMS/DRM on a Miyoo Flip, Mali fbdev on an Anbernic RG28XX),
+  SELECT and START held together on the game controller end the program, as closing the window
+  does on a desktop ([Running the lab](docs/running.md#display-buttons-and-sound)).
 
 ### Changed
 
@@ -31,9 +31,9 @@
 
 ### Fixed
 
-- On a handheld's KMS/DRM screen (a Miyoo Flip) the board panel opened as a second window, and
-  every button press flashed an old frame over the display. The panel stays closed under KMS/DRM
-  now; its parts, the trace and the panel's lines work as without a window.
+- On a handheld's single screen the board panel opened as a second window: under KMS/DRM (a Miyoo
+  Flip) every button press flashed an old frame over the display, under Mali's fbdev (an Anbernic
+  RG28XX) the program crashed at the start. The panel stays closed on these screens now; its parts, the trace and the panel's lines work as without a window.
 
 - SIGTERM, Ctrl-\, `/api/quit` and a closed Windows console called exit() from their own thread
   while the VM thread went on; on a Miyoo Flip the GPU driver's teardown then crashed the VM

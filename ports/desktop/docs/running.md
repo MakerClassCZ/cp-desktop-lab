@@ -100,7 +100,7 @@ draws a flat line. Such a program needs the sleep it should have had on the boar
 `supervisor.runtime.display` is a `framebufferio.FramebufferDisplay` over an `sdl.Framebuffer`
 (`board.DISPLAY` is the same object, for older code), so the console appears on screen and
 `displayio`, `terminalio` and `picogame` draw into it. SDL2 picks the window system on a desktop
-and KMS/DRM or fbdev on a handheld. KMS/DRM has one screen, the display's, so the board panel
+and KMS/DRM or Mali's fbdev on a handheld. These have one screen, the display's, so the board panel
 stays closed there; its parts, the trace and the panel's lines work as without a window. With
 no window to close there, SELECT and START held together on the game controller end the program.
 `settings.toml` sets it up:

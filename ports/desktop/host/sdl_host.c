@@ -12,6 +12,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "py/misc.h"
 #include "py/mpconfig.h"
 #include "supervisor/shared/tick.h"
 
@@ -188,8 +189,15 @@ static bool _quit_held(SDL_JoystickID which) {
 }
 
 bool desktop_sdl_one_screen(void) {
+    // SDL2's drivers that fill one screen with one window, as handhelds use.
+    static const char *const drivers[] = { "KMSDRM", "mali", "RPI", "vivante" };
     const char *driver = SDL_GetCurrentVideoDriver();
-    return driver != NULL && SDL_strcasecmp(driver, "KMSDRM") == 0;
+    for (size_t i = 0; driver != NULL && i < MP_ARRAY_SIZE(drivers); i++) {
+        if (SDL_strcasecmp(driver, drivers[i]) == 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 static bool _open(int width, int height) {
