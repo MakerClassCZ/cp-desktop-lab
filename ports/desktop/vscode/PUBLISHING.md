@@ -12,6 +12,11 @@ it before packaging (`node tools/pin-release.js --latest`: the newest `desktop-v
 GitHub; on a `desktop-v*` tag the release job pins that tag's own packages). The committed file is
 the fallback for packaging by hand; refresh it with `node tools/pin-release.js --latest`.
 
+Each `desktop-v*` release also carries its `release.json`. An installed extension fetches
+`releases/latest/download/release.json` and downloads that release when it is a 1.x newer than
+its own `release.json`, so a new program needs no new extension. GitHub's latest release skips
+drafts and pre-releases. A 2.0 release needs an extension that accepts it.
+
 So publish an extension version only after a `desktop-v*` release whose program understands the
 extension's command line. 0.6.0 needs desktop-v0.9.18 or newer: older programs have no debug
 token.

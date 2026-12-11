@@ -1,11 +1,14 @@
-// Finding the circuitpython program, and downloading the release this extension was packaged
-// with. No VS Code here: tested with node (test/program.test.js).
+// Finding the circuitpython program, and downloading the latest 1.x release (or the one this
+// extension was packaged with). No VS Code here: tested with node (test/program.test.js).
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 
-const RELEASES = 'https://github.com/MakerClassCZ/cp-desktop-lab/releases';
+const REPO = 'MakerClassCZ/cp-desktop-lab';
+const RELEASES = 'https://github.com/' + REPO + '/releases';
+const LATEST = RELEASES + '/latest/download/release.json';
+const MAJOR = 1;
 const BUILD_DOCS = 'https://github.com/MakerClassCZ/cp-desktop-lab/blob/desktop/ports/desktop/docs/building.md';
 const LEGACY_DEFAULT = 'circuitpython';     // launch.json's program before 0.5.0
 
@@ -150,7 +153,8 @@ async function unpack(archive, into, platform = process.platform) {
     }
 }
 
-// Download, check, unpack into STORAGE/TAG/DIR and return the program. Other tags' downloads go.
+// Download, check, unpack into STORAGE/TAG/DIR and return the program. Other tags' downloads go,
+// unless o.keepOthers.
 // fetch(url) -> Buffer; unpack(archive, dir) as above (both replaceable for the tests).
 async function install(storage, release, asset, o = {}) {
     const entry = release && release.assets && release.assets[asset.name];
@@ -183,7 +187,7 @@ async function install(storage, release, asset, o = {}) {
     } finally {
         fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 });
     }
-    for (const name of fs.readdirSync(storage)) {
+    for (const name of o.keepOthers ? [] : fs.readdirSync(storage)) {
         if (name !== release.tag && name.startsWith('desktop-v')) {
             try {
                 fs.rmSync(path.join(storage, name), { recursive: true, force: true });
@@ -211,7 +215,74 @@ function loadRelease(dir = __dirname) {
     }
 }
 
+// desktop-vX.Y.Z -> [X, Y, Z], or null.
+function tagVersion(tag) {
+    const m = /^desktop-v(\d+)\.(\d+)\.(\d+)$/.exec(String(tag));
+    return m ? m.slice(1).map(Number) : null;
+}
+
+function newerTag(a, b) {
+    const va = tagVersion(a);
+    const vb = tagVersion(b);
+    if (!va || !vb) {
+        return Boolean(va);
+    }
+    for (let i = 0; i < 3; i++) {
+        if (va[i] !== vb[i]) {
+            return va[i] > vb[i];
+        }
+    }
+    return false;
+}
+
+function newest(a, b) {
+    if (!a || !b) {
+        return a || b || null;
+    }
+    return newerTag(b.tag, a.tag) ? b : a;
+}
+
+// This extension takes 1.x only: a 2.0 may change the command line.
+function usableRelease(r) {
+    const v = r && tagVersion(r.tag);
+    if (!v || v[0] !== MAJOR || r.repo !== REPO || !r.assets || typeof r.assets !== 'object') {
+        return false;
+    }
+    return Object.values(r.assets).every((a) => a && /^[0-9a-f]{64}$/.test(a.sha256));
+}
+
+// The newest release's release.json (GitHub skips drafts and pre-releases), or null.
+async function fetchLatest(o = {}) {
+    try {
+        const r = JSON.parse((await (o.fetch || defaultFetch)(LATEST)).toString('utf8'));
+        return usableRelease(r) ? r : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+// The newest downloaded tag in STORAGE that has this computer's program, or null.
+function installedTag(storage, asset) {
+    if (!storage || !asset) {
+        return null;
+    }
+    let names;
+    try {
+        names = fs.readdirSync(storage);
+    } catch (e) {
+        return null;
+    }
+    let best = null;
+    for (const name of names) {
+        if (tagVersion(name) && isFile(path.join(storage, name, asset.dir, asset.exe)) && (!best || newerTag(name, best))) {
+            best = name;
+        }
+    }
+    return best;
+}
+
 module.exports = {
     RELEASES, PACKAGES, LEGACY_DEFAULT, assetFor, unsupportedMessage, exeName, findProgram, onPath,
     managedPath, checkSha256, downloadUrl, unpack, install, loadRelease, isFile,
+    newerTag, newest, fetchLatest, installedTag,
 };

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Download takes the latest 1.x CP Desktop Lab release, not only the one the extension was made
+  with. A downloaded program is offered its newer release once a day.
+
 ## 0.8.0
 
 Downloads CP Desktop Lab 1.1.0; works with desktop-v0.9.18 or newer.

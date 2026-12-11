@@ -34,10 +34,12 @@ It looks for it in this order:
 3. the program it downloaded itself;
 4. `circuitpython` on the PATH.
 
-When there is none, it offers to **Download** it: the release of
-[cp-desktop-lab](https://github.com/MakerClassCZ/cp-desktop-lab/releases) this version of the
-extension was made with, checked against the sha256 recorded in the extension, unpacked into the
-extension's own storage. **Locate…** picks a program you have (and saves it in your settings),
+When there is none, it offers to **Download** it: the latest 1.x release of
+[cp-desktop-lab](https://github.com/MakerClassCZ/cp-desktop-lab/releases) (offline, the release
+this version of the extension was made with), checked against the sha256 in that release's
+`release.json`, unpacked into the extension's own storage. Once a day it looks for a newer release
+of the downloaded program and offers it; nothing is downloaded unasked.
+**Locate…** picks a program you have (and saves it in your settings),
 **Open releases page** opens the downloads. Ready-made programs exist for Linux (x86_64, aarch64,
 i386), Windows x64 and macOS on Apple silicon; on other computers (Intel Macs, Windows on ARM,
 32-bit ARM Linux) build it from source as
@@ -163,7 +165,8 @@ names, so for them only globals are visible.
 ## Network use
 
 The extension collects no telemetry. It connects to GitHub to download the program (only when
-you choose Download) and to GitHub and PyPI to install libraries (only when you ask for one).
+you choose Download), once a day to look for a newer release of a program it downloaded, and to
+GitHub and PyPI to install libraries (only when you ask for one).
 
 ## Tests
 

@@ -116,6 +116,19 @@ test('download: checked, unpacked into its tag, executable; older tags removed',
     }
 });
 
+test('download with keepOthers: the older tags stay (a program may still run from one)', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-program-'));
+    try {
+        const { asset, data, release } = makePackage(root);
+        const storage = path.join(root, 'storage');
+        fs.mkdirSync(path.join(storage, 'desktop-v0.0.1'), { recursive: true });
+        await program.install(storage, release, asset, { fetch: async () => data, keepOthers: true });
+        assert.deepStrictEqual(fs.readdirSync(storage).sort(), ['desktop-v0.0.1', 'desktop-v9.9.9']);
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
 test('download: a wrong sha256 leaves nothing behind', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-program-'));
     try {
@@ -129,7 +142,63 @@ test('download: a wrong sha256 leaves nothing behind', async () => {
     }
 });
 
-test('pin-release: digests from local packages or from GitHub release assets', () => {
+// release.json as a release has it, for the given tag.
+function releaseJson(tag, repo = 'MakerClassCZ/cp-desktop-lab') {
+    const assets = {};
+    for (const name of Object.values(program.PACKAGES)) {
+        assets[name] = { sha256: 'b'.repeat(64), size: 5e6 };
+    }
+    return { repo, tag, assets };
+}
+
+test('the latest release.json: fetched from releases/latest, only a 1.x of this repo', async () => {
+    const urls = [];
+    const serve = (body) => async (url) => { urls.push(url); return Buffer.from(typeof body === 'string' ? body : JSON.stringify(body)); };
+    const good = releaseJson('desktop-v1.2.3');
+    assert.deepStrictEqual(await program.fetchLatest({ fetch: serve(good) }), good);
+    assert.deepStrictEqual(urls, ['https://github.com/MakerClassCZ/cp-desktop-lab/releases/latest/download/release.json']);
+    for (const bad of [releaseJson('desktop-v2.0.0'), releaseJson('desktop-v0.9.18'), releaseJson('desktop-v1.2'),
+        releaseJson('../desktop-v1.0.0'), releaseJson('desktop-v1.2.3', 'someone/else'), 'not json', null,
+        Object.assign(releaseJson('desktop-v1.2.3'), { assets: { 'circuitpython-windows-x64.zip': { sha256: 'x' } } })]) {
+        assert.strictEqual(await program.fetchLatest({ fetch: serve(bad) }), null, JSON.stringify(bad));
+    }
+    assert.strictEqual(await program.fetchLatest({ fetch: async () => { throw new Error('offline'); } }), null);
+});
+
+test('tags compare by number; newest() picks the later release of two', () => {
+    assert.ok(program.newerTag('desktop-v1.10.0', 'desktop-v1.9.0'));
+    assert.ok(program.newerTag('desktop-v1.1.0', 'desktop-v1.0.9'));
+    assert.ok(!program.newerTag('desktop-v1.1.0', 'desktop-v1.1.0'));
+    assert.ok(!program.newerTag('desktop-v1.0.0', 'desktop-v1.1.0'));
+    const a = { tag: 'desktop-v1.0.0' };
+    const b = { tag: 'desktop-v1.1.0' };
+    assert.strictEqual(program.newest(a, b), b);
+    assert.strictEqual(program.newest(b, a), b);
+    assert.strictEqual(program.newest(null, a), a);
+    assert.strictEqual(program.newest(a, null), a);
+    assert.strictEqual(program.newest(null, null), null);
+});
+
+test('the installed program: the newest downloaded tag that has the program', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-installed-'));
+    try {
+        const asset = program.assetFor('linux', 'x64');
+        assert.strictEqual(program.installedTag(path.join(root, 'none'), asset), null);
+        for (const tag of ['desktop-v0.9.18', 'desktop-v1.1.0', 'desktop-v1.2.0', 'other']) {
+            fs.mkdirSync(path.join(root, tag, asset.dir), { recursive: true });
+            if (tag !== 'desktop-v1.2.0') {
+                fs.writeFileSync(path.join(root, tag, asset.dir, asset.exe), '');
+            }
+        }
+        fs.mkdirSync(path.join(root, '.download-x'));
+        assert.strictEqual(program.installedTag(root, asset), 'desktop-v1.1.0');
+        assert.strictEqual(program.installedTag(root, null), null);
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('pin-release: digests from local packages or from GitHub release assets', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-pin-'));
     try {
         for (const name of Object.values(program.PACKAGES)) {
@@ -138,6 +207,8 @@ test('pin-release: digests from local packages or from GitHub release assets', (
         const local = pin.fromDir('desktop-v1.0.0', root);
         const name = 'circuitpython-windows-x64.zip';
         assert.strictEqual(local.tag, 'desktop-v1.0.0');
+        const uploaded = Buffer.from(JSON.stringify(local, null, 2) + '\n');
+        assert.deepStrictEqual(await program.fetchLatest({ fetch: async () => uploaded }), local, 'the extension takes what the release uploads');
         assert.strictEqual(local.assets[name].sha256, crypto.createHash('sha256').update(name).digest('hex'));
         const remote = pin.fromRelease({
             tag_name: 'desktop-v1.0.0',
