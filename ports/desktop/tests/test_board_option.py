@@ -1,5 +1,6 @@
 import os, subprocess, sys
 from harness import BIN, HEADLESS, Run, T, board_file, check, drive, launch, refused, run, seen
+from harness import cpapi
 
 # an unknown board name lists the known ones and exits 2
 status, out = refused(["--board", "nope"])
@@ -130,7 +131,9 @@ else:
 # What the port did for the user, said on stderr: a drive made where none was, a display setting
 # it dropped, settings.toml's size over the board file's, a later board file moving a name.
 fresh = os.path.join(T, "made-%d" % os.getpid(), "CIRCUITPY")
-status, said = refused(args=["--drive", fresh], timeout=6)
+os.makedirs(os.path.dirname(fresh), exist_ok=True)
+with cpapi.Board.launch(BIN, fresh) as b:
+    said = "".join(b.stderr)
 check(
     "a drive that is not there is made, and said",
     "no drive at " in said and "a new one is made" in said,
@@ -192,8 +195,10 @@ for args, why in (
         status == 2 and why in out and "usage:" not in out,
         (status, out),
     )
-status, out = refused(
-    ["--ble", "on"], code='import _bleio\nprint("ble", _bleio.adapter is not None)\n'
+out, _ = run(
+    'import _bleio\nprint("ble", _bleio.adapter is not None)\n',
+    expect="ble ",
+    args=["--ble", "on"],
 )
-check("--ble on is the virtual controller", "ble True" in out, (status, out))
+check("--ble on is the virtual controller", "ble True" in out, out)
 print("DONE")

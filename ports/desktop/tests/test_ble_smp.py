@@ -266,6 +266,23 @@ while True:
     time.sleep(0.02)
 """
 
+
+def hang_up(b, p, timeout=5):
+    """The phone hangs up and SECURE advertises again: the next phone can connect, and the
+    console is read past what the program printed for this link. ("paired False" did not tell:
+    a pairing over within one 20 ms turn of its loop prints nothing.)"""
+    p.disconnect()
+    end = time.time() + timeout
+    while time.time() < end:
+        s = b.request("GET", "/api/ble")
+        if s["advertising"] and not s["connected"]:
+            # SECURE prints a change of paired before it advertises again.
+            b.skip()
+            return True
+        time.sleep(0.02)
+    return False
+
+
 TRACE = [
     "BLE PAIR <- REQUEST io=none bond key=16",
     "BLE PAIR -> RESPONSE io=none bond key=16",
@@ -366,11 +383,13 @@ with launch(SECURE) as b:
     seven = p.pair(max_key_size=7)
     state = b.ble.state()
     trace = b.trace(since=0)["data"]
-    p.disconnect()
-    seen(b, "paired False")
+    hang_up(b, p)
     p = b.ble.connect(auto_pair=False)
     wrong = pair_error(lambda: p.encrypt(seven, ltk=bytes(16)))
-    gone = seen(b, "paired False", 2) or not b.ble.state()["connected"]
+    end = time.time() + 2
+    while b.ble.state()["connected"] and time.time() < end:
+        time.sleep(0.02)
+    gone = not b.ble.state()["connected"]
 check(
     "a wrong Mconfirm: Pairing Failed 0x04, no bond",
     tampered == ("failed", 4) and after_tamper == [],
@@ -437,8 +456,7 @@ with launch(SECURE) as b:
     # Notifications of the encrypted characteristic on: kept in the bond.
     p.subscribe(0x1241)
     time.sleep(1)
-    p.disconnect()
-    seen(b, "paired False")
+    hang_up(b, p)
 saved = os.path.exists(BONDS)
 check("discovery on a link not yet encrypted", cpapi.uuid(0x1241) in discovered, discovered)
 check(
@@ -466,8 +484,7 @@ with relaunch() as b:
     seen(b, "done notify")
     p._take(1)
     notified = p._notified.get(enc.handle)
-    p.disconnect()
-    seen(b, "paired False")
+    hang_up(b, p)
     unknown = b.ble.connect(auto_pair=False)
     unknown_requests = unknown.security_requests(timeout=1)
     unknown_read = att_error(lambda: unknown.read(0x1241))
@@ -525,8 +542,7 @@ with relaunch() as b:
     sc = p.characteristic(0x2A05)
     p._request(b"\x12" + struct.pack("<HH", sc.cccd, 2), 0x13)
     time.sleep(1)
-    p.disconnect()
-    seen(b, "paired False")
+    hang_up(b, p)
 MORE = SECURE.replace(
     "s = _bleio.Service(_bleio.UUID(0x1240))",
     'x = _bleio.Service(_bleio.UUID(0x1230))\nC.add_to_service(x, _bleio.UUID(0x1231), properties=C.READ, initial_value=b"x")\ns = _bleio.Service(_bleio.UUID(0x1240))',
@@ -559,8 +575,7 @@ with relaunch() as b:
     missing = pair_error(lambda: p.encrypt(bond))
     again = p.pair()
     after_again = b.ble.bonds()
-    p.disconnect()
-    seen(b, "paired False")
+    hang_up(b, p)
     p = b.ble.connect(identity=phone, auto_pair=False)
     forgot = p.pair()
     after_forgot = b.ble.bonds(keys=True)
@@ -606,14 +621,12 @@ with launch(SECURE) as b:
     phone = cpapi.Identity()
     p = b.ble.connect(identity=phone, auto_pair=False)
     p.pair()
-    p.disconnect()
-    seen(b, "paired False")
+    hang_up(b, p)
     rpa = phone.rpa()
     connect_from(b, rpa)
     p = cpapi.Peer(b, address=rpa, auto_pair=False)
     plain = p.pair()
-    p.disconnect()
-    seen(b, "paired False")
+    hang_up(b, p)
     connect_from(b, rpa)
     p = cpapi.Peer(b, address=rpa, identity=phone, bond=plain, auto_pair=False)
     p.pair()
@@ -631,8 +644,7 @@ with launch(SECURE) as b:
     for ph in phones:
         p = b.ble.connect(identity=ph, auto_pair=False)
         p.pair()
-        p.disconnect()
-        seen(b, "paired False")
+        hang_up(b, p)
     peers = [x["peer"] for x in b.ble.bonds()]
 check(
     "nine phones: eight bonds, the first one's gone",
@@ -681,8 +693,7 @@ with launch(SECURE) as b:
     requests = p.security_requests(timeout=2)
     bond = p.pair()
     done = seen(b, "done pair True False None")
-    p.disconnect()
-    seen(b, "paired False")
+    hang_up(b, p)
     p = b.ble.connect(identity=phone, auto_pair=False)
     p.security_requests(timeout=1)
     p.write(0x1246, b"pair")
@@ -691,15 +702,13 @@ with launch(SECURE) as b:
     reencrypted = seen(b, "done pair True")
     p.write(0x1246, b"confirm")
     confirm = seen(b, "raised confirm BluetoothError No pairing in progress")
-    p.disconnect()
-    seen(b, "paired False")
+    hang_up(b, p)
     p = b.ble.connect(auto_pair=False)
     p.write(0x1246, b"pair")
     p.security_requests(timeout=2)
     pair_error(lambda: p.pair(tamper="confirm"))
     tampered = seen(b, "raised pair SecurityError Pairing failed: confirm value failed (0x04)")
-    p.disconnect()
-    seen(b, "paired False")
+    hang_up(b, p)
     p = b.ble.connect(auto_pair=False, identity=cpapi.Identity())
     p.write(0x1246, b"pairnb")
     nb_requests = p.security_requests(timeout=2)
@@ -764,14 +773,12 @@ with launch(SECURE) as b:
     read = p.read(0x1241)
     p.subscribe(0x1241)
     time.sleep(1)
-    p.disconnect()
-    seen(b, "paired False")
+    hang_up(b, p)
     # A phone with a legacy bond, in the same store.
     old_phone = cpapi.Identity()
     p = b.ble.connect(identity=old_phone, auto_pair=False)
     legacy_bond = p.pair()
-    p.disconnect()
-    seen(b, "paired False")
+    hang_up(b, p)
 check(
     "SC: Windows' Pairing Request answered with SC, Just Works, no EncKey",
     prsp == "02030009100202",
@@ -818,13 +825,11 @@ with relaunch() as b:
     seen(b, "done notify")
     p._take(1)
     notified = p._notified.get(enc.handle)
-    p.disconnect()
-    seen(b, "paired False")
+    hang_up(b, p)
     # EDIV and Rand 0 find SC bonds only: a legacy bond's key so is missing, as a stranger's.
     p = b.ble.connect(identity=old_phone, auto_pair=False)
     legacy_zero = pair_error(lambda: p._encrypt(legacy_bond.ltk, 0, bytes(8)))
-    p.disconnect()
-    seen(b, "paired False")
+    hang_up(b, p)
     p = b.ble.connect(identity=cpapi.Identity(), auto_pair=False)
     stranger = pair_error(lambda: p._encrypt(os.urandom(16), 0, bytes(8)))
     trace = b.trace(since=0)["data"]

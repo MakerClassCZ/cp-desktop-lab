@@ -33,8 +33,9 @@ print("done")
 """
 
 
-def play(lines, code=PROGRAM, fast_time=False, runs=1):
-    """The outputs and results of runs of code with this playbook."""
+def play(lines, code=PROGRAM, fast_time=True, runs=1):
+    """The outputs and results of runs of code with this playbook (in fast time: 3 s less a run,
+    the playbook's waits and sleeps are on the program's clock either way)."""
     open(PLAYBOOK, "w").write(lines)
     outs, results = [], []
     with launch(code, BOARD, playbook=PLAYBOOK, fast_time=fast_time) as b:
@@ -146,7 +147,7 @@ open(board, "w").write(BOARD)
 try:
     r = subprocess.run(
         [sys.executable, CPAPI, "ab", BIN, BIN, path, "--names", "one,two", "--runs", "2"]
-        + ["--board-file", board, "--playbook", PLAYBOOK],
+        + ["--board-file", board, "--playbook", PLAYBOOK, "--fast-time"],
         capture_output=True,
         text=True,
         timeout=300,
