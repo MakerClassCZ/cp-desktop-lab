@@ -42,6 +42,7 @@ typedef enum {
 #define PARTS_MIC_SOURCES "\"tone 440\", \"noise\" or \"mic\""
 #define PARTS_IR_CODES "four bytes, \"255,2,247,8\""
 #define PARTS_NEOPIXEL_LAYOUTS "\"10\", \"8x8\", \"16x16 serpentine GRBW\""
+#define PARTS_AXES "leftx, lefty, rightx, righty, lefttrigger or righttrigger"
 
 #define PARTS_NO_PIN 0xff        // the pin of a part on none: a sensor, a CC slider
 
@@ -57,6 +58,7 @@ typedef struct {
     bool active_high;   // a button: pressed reads high
     int32_t key;        // a button: the SDL key that presses it, 0 for none
     uint32_t colour;    // a lamp: 0xRRGGBB
+    int8_t axis;        // an analog part: the game controller's axis that moves it, -1 for none
     bool servo;         // a PWM: show the angle of a 1-2 ms pulse
     // state
     bool on;            // a button or touch held, a switch on, an LED lit
@@ -132,6 +134,9 @@ part_t *parts_key_taken(void);
 // The user's side, from the panel or the key script: traced, and a button or switch drives its pin.
 void parts_press(part_t *part, bool down);
 void parts_set(part_t *part, uint32_t value);
+// A game controller's axis (SDL_GameControllerAxis) at value: the analog parts on it follow, a
+// stick centred at 32768, a trigger from 0.
+void parts_axis(int axis, int16_t value);
 // A CC slider: options "74", "74 100" (its starting value), "1 channel=2". One of the same name is
 // reused; at most PARTS_CC_MAX. NULL with *why set when they are wrong.
 #define PARTS_CC_MAX 8

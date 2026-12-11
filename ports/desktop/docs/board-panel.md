@@ -15,7 +15,7 @@ Python with `lab.attach` (see [Plugging parts in from Python](#plugging-parts-in
 | `[button]` | `digitalio` input | pressed while the mouse or its key holds it (`"low"`, the default, or `"high"`: the level it reads while pressed; `key=Z` a key, by its SDL name); `lab.parts.Button(pin, active=, key=)` |
 | `[switch]` | `digitalio` input | toggled by a click |
 | `[led]` | `digitalio` output | a lamp in a colour (`"red"`, `"#ffa000"` ...) |
-| `[analog]` | `analogio.AnalogIn` / `AnalogOut` | a slider (drag; the wheel moves 1/64, Shift+wheel 1 count) / a bar, raw and volts |
+| `[analog]` | `analogio.AnalogIn` / `AnalogOut` | a slider (drag; the wheel moves 1/64, Shift+wheel 1 count) / a bar, raw and volts; `"axis=leftx"` lets a game controller's stick or trigger move the slider (`leftx`, `lefty`, `rightx`, `righty`: 32768 at rest, 0 left or up; `lefttrigger`, `righttrigger`: 0 released, 65535 pulled). `boards/files/sticks.toml` puts both sticks and the triggers on `board.JOYSTICK_X`, `JOYSTICK_Y`, `JOYSTICK2_X`, `JOYSTICK2_Y`, `TRIGGER_L` and `TRIGGER_R`; the control API's `axis leftx -32768` moves an axis as the controller does |
 | `[pwm]` | `pwmio.PWMOut` | a lamp at the duty cycle, or with `"servo"` the arm's angle (750-2250 us for 0-180 degrees, as `adafruit_motor.servo` drives one); duty, frequency, pulse width |
 | `[touch]` | `touchio.TouchIn` | a pad, touched while held |
 | `[speaker]` | `audiobusio.I2SOut` | plays through the computer's sound output; a level meter, rate, bits and channels |

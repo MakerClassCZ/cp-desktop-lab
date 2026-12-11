@@ -349,6 +349,9 @@ void desktop_sdl_task(void) {
     if (_window == NULL && !panel_open()) {
         return;
     }
+    // Each axis's last position, applied once after the events, so a moving stick costs one change.
+    int16_t axis[SDL_CONTROLLER_AXIS_MAX];
+    bool moved[SDL_CONTROLLER_AXIS_MAX] = { false };
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         if (panel_event(&event)) {
@@ -407,11 +410,22 @@ void desktop_sdl_task(void) {
                     desktop_power_off(0);
                 }
                 break;
+            case SDL_CONTROLLERAXISMOTION:
+                if (event.caxis.axis < SDL_CONTROLLER_AXIS_MAX) {
+                    axis[event.caxis.axis] = event.caxis.value;
+                    moved[event.caxis.axis] = true;
+                }
+                break;
             default:
                 break;
         }
         if (button >= 0) {
             gamepad_press(button, pressed);
+        }
+    }
+    for (int i = 0; i < SDL_CONTROLLER_AXIS_MAX; i++) {
+        if (moved[i]) {
+            parts_axis(i, axis[i]);
         }
     }
     // A refresh presents its frame; this catches the window's own needs and pixels written

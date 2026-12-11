@@ -162,7 +162,8 @@ python3 tools/make_port.py examples/picogame/CIRCUITPY --title "CP Ship" --binar
 
 `--binary` is the `circuitpython` program of the `circuitpython-linux-aarch64` package. The zip
 holds the launcher script and a folder with that program, the drive, a board file for the
-buttons (the PicoPad's, `--board-file` for another), `port.json`, `gameinfo.xml`, the licences
+buttons (the PicoPad's, `--board-file` for another), one for the sticks and triggers
+(`boards/files/sticks.toml`, `board.JOYSTICK_X` and the like; `--sticks ""` leaves it out), `port.json`, `gameinfo.xml`, the licences
 (`--license NAME=FILE` adds the program's) and a 640x480 screenshot, taken from the drive run
 headless in this computer's lab (`--program`) or given with `--screenshot`. Copy it to
 PortMaster's `autoinstall` folder, or unpack it in the ports folder. The launcher takes

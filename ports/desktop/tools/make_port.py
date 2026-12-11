@@ -60,9 +60,9 @@ cd "$GAMEDIR" || exit 1
 [ -n "$sdl_controllerconfig" ] && export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
 $ESUDO chmod +x "$GAMEDIR/$BINARY"
 
-# CIRCUITPY/ is the program's drive, buttons.toml its buttons. SELECT+START quits.
+# CIRCUITPY/ is the program's drive, buttons.toml its buttons (sticks.toml the sticks). SELECT+START quits.
 type pm_platform_helper > /dev/null 2>&1 && pm_platform_helper "$GAMEDIR/$BINARY"
-./$BINARY --drive ./CIRCUITPY --board-file ./buttons.toml < /dev/null
+./$BINARY --drive ./CIRCUITPY --board-file ./buttons.toml%(sticks)s < /dev/null
 
 type pm_finish > /dev/null 2>&1 && pm_finish
 """
@@ -166,6 +166,11 @@ def main():
     ap.add_argument(
         "--board-file", default=os.path.join(HERE, "..", "boards", "files", "picopad.toml")
     )
+    ap.add_argument(
+        "--sticks",
+        default=os.path.join(HERE, "..", "boards", "files", "sticks.toml"),
+        help='the board file for the sticks and triggers, "" for none',
+    )
     ap.add_argument("--screenshot", help="a PNG for the ports list (640x480), else one is taken")
     ap.add_argument(
         "--program", default="circuitpython", help="this computer's lab, for the screenshot"
@@ -220,6 +225,8 @@ def main():
             open(settings, "w", newline="\n").write(text + "CIRCUITPY_DISPLAY_FULLSCREEN = true\n")
         shutil.copyfile(a.binary, os.path.join(port, "circuitpython." + a.arch))
         shutil.copyfile(a.board_file, os.path.join(port, "buttons.toml"))
+        if a.sticks:
+            shutil.copyfile(a.sticks, os.path.join(port, "sticks.toml"))
         open(os.path.join(port, "screenshot.png"), "wb").write(shot)
         os.makedirs(os.path.join(port, "licenses"))
         with open(
@@ -229,7 +236,12 @@ def main():
         for item in a.license:
             what, _, path = item.partition("=")
             shutil.copyfile(path, os.path.join(port, "licenses", "LICENSE.%s.txt" % what))
-        values = {"name": name, "title": a.title, "desc": a.desc}
+        values = {
+            "name": name,
+            "title": a.title,
+            "desc": a.desc,
+            "sticks": " --board-file ./sticks.toml" if a.sticks else "",
+        }
         with open(os.path.join(port, name + ".md"), "w", newline="\n") as f:
             f.write(README % values)
         port_json = {

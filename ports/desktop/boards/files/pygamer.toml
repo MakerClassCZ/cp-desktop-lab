@@ -1,7 +1,8 @@
 # A PyGamer's names on the virtual board: circuitpython --board-file boards/files/pygamer.toml
 # Its four buttons sit behind a shift register (keypad.ShiftRegisterKeys, as adafruit_pybadger
-# reads them): Z, X, Return and Backspace press them. The joystick is two sliders, the light
-# sensor one more, the accelerometer a LIS3DH on the virtual I2C bus. The virtual board's display
+# reads them): Z, X, Return and Backspace press them. The joystick is two sliders a game
+# controller's left stick moves, the light sensor one more, the accelerometer a LIS3DH on the
+# virtual I2C bus. The virtual board's display
 # stands in for the 160x128 TFT (board.DISPLAY).
 
 [pins]
@@ -29,8 +30,8 @@ NEOPIXEL = "5"
 LED = "red"
 
 [analog]
-JOYSTICK_X = ""
-JOYSTICK_Y = ""
+JOYSTICK_X = "axis=leftx"
+JOYSTICK_Y = "axis=lefty"
 LIGHT = ""
 
 [shiftreg]

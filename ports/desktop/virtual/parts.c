@@ -85,6 +85,7 @@ static bool _options(part_t *p, const char *options, const char **why) {
     p->active_high = false;
     p->colour = 0xff2020;
     p->servo = false;
+    p->axis = -1;
     switch (p->kind) {
         case PART_BUTTON: {
             // "low", "high", "key=Z", "high key=Left Shift": key= takes the rest, as SDL's names have spaces.
@@ -109,6 +110,20 @@ static bool _options(part_t *p, const char *options, const char **why) {
             }
             return true;
         }
+        case PART_ANALOG:
+            // "axis=leftx": a game controller's stick or trigger moves the slider, by SDL's name.
+            if (strncmp(options, "axis=", 5) == 0) {
+                SDL_GameControllerAxis axis = SDL_GameControllerGetAxisFromString(options + 5);
+                if (axis == SDL_CONTROLLER_AXIS_INVALID) {
+                    *why = "bad axis (" PARTS_AXES ")";
+                    return false;
+                }
+                p->axis = (int8_t)axis;
+            } else if (*options != '\0') {
+                *why = "bad analog part (axis=AXIS: " PARTS_AXES ")";
+                return false;
+            }
+            return true;
         case PART_LED:
             if (!_colour(options, &p->colour)) {
                 *why = "bad colour (" PARTS_COLOURS ")";
@@ -510,6 +525,18 @@ void parts_set(part_t *p, uint32_t value) {
             return;
     }
     panel_changed();
+}
+
+void parts_axis(int axis, int16_t value) {
+    bool trigger = axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT || axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT;
+    // A trigger's 0-32767 spread over 0-65535, a stick's -32768-32767 moved up.
+    uint32_t v = trigger ? (value <= 0 ? 0 : (uint32_t)value * 65535 / 32767) : (uint32_t)(value + 32768);
+    for (int i = 0; i < _count; i++) {
+        part_t *p = &_parts[i];
+        if (p->kind == PART_ANALOG && p->axis == axis && !p->detached && !p->output && p->value != v) {
+            parts_set(p, v);
+        }
+    }
 }
 
 part_t *parts_add_cc(const char *name, const char *options, const char **why) {

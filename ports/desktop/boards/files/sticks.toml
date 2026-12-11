@@ -1,0 +1,20 @@
+# A game controller's sticks and triggers as analog pins, after a board file that has the buttons:
+# circuitpython --board-file boards/files/picopad.toml --board-file boards/files/sticks.toml
+# analogio.AnalogIn(board.JOYSTICK_X).value is 32768 at rest, 0 left (up for _Y), 65535 right
+# (down); a trigger is 0 released, 65535 pulled. The panel's sliders move them too.
+
+[pins]
+JOYSTICK_X = "GPIO20"
+JOYSTICK_Y = "GPIO21"
+JOYSTICK2_X = "GPIO22"
+JOYSTICK2_Y = "GPIO23"
+TRIGGER_L = "GPIO24"
+TRIGGER_R = "GPIO25"
+
+[analog]
+JOYSTICK_X = "axis=leftx"
+JOYSTICK_Y = "axis=lefty"
+JOYSTICK2_X = "axis=rightx"
+JOYSTICK2_Y = "axis=righty"
+TRIGGER_L = "axis=lefttrigger"
+TRIGGER_R = "axis=righttrigger"

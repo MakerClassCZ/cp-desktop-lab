@@ -4,6 +4,11 @@
 
 ### Added
 
+- A game controller's sticks and triggers move `[analog]` sliders (`JOYSTICK_X = "axis=leftx"`),
+  read with `analogio.AnalogIn` as a PyGamer's joystick is; `boards/files/sticks.toml` adds both
+  sticks and the triggers to a board, and ports made by `tools/make_port.py` have them
+  ([The board panel](docs/board-panel.md)).
+
 - `tools/make_port.py` makes a CIRCUITPY drive a PortMaster port for Linux handhelds, with its
   screenshot taken in the lab ([A program as a handheld's port](docs/running.md#a-program-as-a-handhelds-port)).
 

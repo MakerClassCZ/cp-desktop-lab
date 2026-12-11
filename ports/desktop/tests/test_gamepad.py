@@ -6,8 +6,10 @@ control API ("down KEY", "up KEY", "press NAME", "release NAME"), each step wait
 to report what it saw, and checked in its output and the bus trace.
 """
 
+import os
+
 import cpapi
-from harness import check, launch, refused, run
+from harness import T, check, launch, refused, run
 
 PINS = '[pins]\nSW_A = "GPIO4"\nSW_UP = "GPIO0"\nSW_R = "GPIO11"\nSW_START = "GPIO8"\n'
 
@@ -197,4 +199,45 @@ check(
     "events %s" % [(k, p) for k in (0, 1, 2, 3) * 2 for p in (True, False)] in out,
     out,
 )
+
+# A controller's sticks and triggers on analog pins (boards/files/sticks.toml), read by AnalogIn
+STICKS = next(
+    open(p).read()
+    for p in (
+        os.path.join(T, "board_files", "sticks.toml"),
+        os.path.join(T, "..", "boards", "files", "sticks.toml"),
+    )
+    if os.path.exists(p)
+)
+out, trace = run(
+    """import analogio, board
+pins = [analogio.AnalogIn(getattr(board, n)) for n in ("JOYSTICK_X", "JOYSTICK_Y", "JOYSTICK2_X", "TRIGGER_R")]
+print("ready", [p.value for p in pins])
+last = None
+while True:
+    v = [p.value for p in pins]
+    if v != last:
+        print("axes", v)
+        last = v
+""",
+    "wait ready\naxis leftx -32768\nwait axes [0,\naxis lefty 32767\nwait axes [0, 65535,\n"
+    "axis rightx 0\naxis righttrigger 32767\nwait 32768, 65535]\naxis righttrigger 0\n"
+    "axis leftx 0\nwait axes [32768, 65535, 32768, 0]\n",
+    "axes [32768, 65535, 32768, 0]",
+    STICKS,
+)
+check(
+    "sticks and triggers move their AnalogIn: centred at rest, 0-65535 at the ends",
+    "ready [32768, 32768, 32768, 32768]" in out
+    and "axes [0, 65535, 32768, 65535]" in out
+    and "axes [32768, 65535, 32768, 0]" in out,
+    out,
+)
+check("trace: the slider moved by the axis", "ANALOG JOYSTICK_X = 0 (0.000 V)" in trace, trace)
+for text, why in (
+    ('[pins]\nX = "GPIO20"\n[analog]\nX = "axis=wheel"\n', "bad axis"),
+    ('[pins]\nX = "GPIO20"\n[analog]\nX = "leftx"\n', "bad analog part"),
+):
+    status, said = refused(board=text)
+    check("refused: " + why, status not in (None, 0) and why in said, said)
 print("DONE")

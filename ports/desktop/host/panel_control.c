@@ -29,7 +29,7 @@
 
 static const char *const _verbs[] = {
     "set", "press", "release", "tap", "turn", "send", "down", "up", "dump", "close", "touch", "untouch", "fault",
-    "pulses", "count",
+    "pulses", "count", "axis",
 };
 
 // "dump NAME PATH": what a display shows, as a PPM.
@@ -156,6 +156,19 @@ static bool _apply(const char *line, bool inside, char *err, size_t errlen) {
         if (event.key.keysym.scancode == SDL_SCANCODE_UNKNOWN) {
             event.key.keysym.scancode = SDL_GetScancodeFromKey(event.key.keysym.sym);
         }
+        SDL_PushEvent(&event);
+        return true;
+    }
+    if (strcmp(verb, "axis") == 0) {
+        // "axis leftx -32768": a game controller's axis moved there, as SDL reports one.
+        SDL_Event event = {0};
+        event.type = SDL_CONTROLLERAXISMOTION;
+        event.caxis.axis = n >= 2 ? (uint8_t)SDL_GameControllerGetAxisFromString(name) : (uint8_t)SDL_CONTROLLER_AXIS_INVALID;
+        if (n != 3 || event.caxis.axis >= SDL_CONTROLLER_AXIS_MAX || value < -32768 || value > 32767) {
+            snprintf(err, errlen, "axis needs an axis (%s) and -32768..32767", PARTS_AXES);
+            return false;
+        }
+        event.caxis.value = (int16_t)value;
         SDL_PushEvent(&event);
         return true;
     }
