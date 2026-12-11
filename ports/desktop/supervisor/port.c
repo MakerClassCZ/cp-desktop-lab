@@ -291,6 +291,7 @@ bool port_boot_button_pressed(void) {
 
 #define POWER_OFF_PICKUP_MS 1000        // for the VM thread to take another thread's power-off
 #define POWER_OFF_FINISH_MS 4000        // for it to end once it took it
+#define POWER_OFF_VIDEO_MS 300000       // or to finish the --record video, which ffmpeg encodes
 
 static void _sleep_ms(int ms) {
     struct timespec t = { ms / 1000, (ms % 1000) * 1000000L };
@@ -306,12 +307,15 @@ __attribute__((noreturn)) static void _power_off_from_another_thread(int status)
             _sleep_ms(1000);            // the first asker ends the process
         }
     }
+    uint64_t finish_ms = record_on() ? POWER_OFF_VIDEO_MS : POWER_OFF_FINISH_MS;
+    uint64_t start = desktop_host_ms();
     desktop_wake_vm();
-    for (int ms = 0;; ms += 5) {
+    for (;;) {
         // A Windows reset's parent waits for its child, which ends it with the child's status.
         if (!platform_waiting_for_child()) {
             bool taken = __atomic_load_n(&_power_off_status, __ATOMIC_ACQUIRE) >= 0;
-            if (ms >= (taken ? POWER_OFF_PICKUP_MS + POWER_OFF_FINISH_MS : POWER_OFF_PICKUP_MS)) {
+            // The clock, not the sleeps: a loaded macOS stretches a 5 ms sleep several times.
+            if (desktop_host_ms() - start >= POWER_OFF_PICKUP_MS + (taken ? finish_ms : 0)) {
                 break;
             }
         }
