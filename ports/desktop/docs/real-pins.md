@@ -170,7 +170,7 @@ firmware lacks (say `onewireio`) raises `NotImplementedError` asking for the new
 rest keeps working; a bridge older than version 4 is refused. If the bridge is unplugged while a
 program runs, the next pin or bus call raises `OSError: Pico bridge lost; restart the program`.
 Opening its serial port at 1200 baud puts the Pico back in its bootloader. `CIRCUITPY_PICO_BRIDGE=PORT` uses the
-bridge on that serial port without looking for it by its USB IDs.
+bridge on that serial port without looking for it by its USB IDs, and its Bluetooth on a W board.
 
 ## A serial port as busio.UART
 

@@ -7,6 +7,7 @@
 // A Pico's pins through tools/pico-bridge: frames on its CDC 0 (protocol.h). Writes go out without
 // waiting for their replies; every read waits, and reads the replies before its own first.
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -52,14 +53,39 @@ uint8_t pico_bridge_board(void) {
     return _board;
 }
 
-// Looked up before the bridge is opened (Bluetooth starts first): the CDC 1 of the chosen bridge,
-// or of the only one plugged in. Only W boards have it.
+// Port names compare without case: Windows takes "com7" for COM7.
+static bool _same_port(const char *a, const char *b) {
+    while (*a != '\0' && tolower((unsigned char)*a) == tolower((unsigned char)*b)) {
+        a++;
+        b++;
+    }
+    return *a == *b;
+}
+
+// Looked up before the bridge is opened (Bluetooth starts first): the CDC 1 of the bridge that
+// CIRCUITPY_PICO_BRIDGE names, or of the chosen one, or of the only one plugged in. Only W boards
+// have it.
 const char *pico_bridge_ble_path(void) {
     serial_host_usb_t found[8];
+    const char *want = _chosen;
+    const char *forced = getenv("CIRCUITPY_PICO_BRIDGE");
+    char forced_serial[32] = "";
+    if (forced != NULL && forced[0] != '\0') {
+        int n = serial_host_list_usb(PB_VID, PB_PID, 0, found, 8);
+        for (int i = 0; i < n; i++) {
+            if (_same_port(found[i].path, forced) && found[i].serial[0] != '\0') {
+                snprintf(forced_serial, sizeof(forced_serial), "%s", found[i].serial);
+            }
+        }
+        if (forced_serial[0] == '\0') {
+            return NULL;                // a pseudo-terminal, or no bridge we can tell
+        }
+        want = forced_serial;
+    }
     int n = serial_host_list_usb(PB_VID, PB_PID, PB_BLE_INTERFACE, found, 8);
     _ble_path[0] = '\0';
     for (int i = 0; i < n; i++) {
-        if (_chosen != NULL ? strcmp(found[i].serial, _chosen) == 0 : n == 1) {
+        if (want != NULL ? strcmp(found[i].serial, want) == 0 : n == 1) {
             snprintf(_ble_path, sizeof(_ble_path), "%.63s", found[i].path);
         }
     }

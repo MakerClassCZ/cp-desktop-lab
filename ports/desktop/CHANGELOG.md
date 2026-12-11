@@ -19,6 +19,12 @@
   `fill()` 130 → 28 ms, `pixel()` 1.15 → 0.1 ms, a full displayio refresh 41 → 25 ms, a photo
   255 → 96 ms ([Real pins with a Pico](docs/real-pins.md#real-pins-with-a-pico---board-pico)).
 
+### Fixed
+
+- `CIRCUITPY_PICO_BRIDGE=PORT` with more than one W bridge plugged in gave `_bleio` the virtual
+  controller in place of that bridge's Bluetooth; it now takes the Bluetooth of the bridge on that
+  port.
+
 ## 1.1.0
 
 Built on CircuitPython 11.0.0, as 1.0.0.
