@@ -31,7 +31,8 @@ check(
 d = drive('print("code.py ran")\n', FILES, name="CODE_DRIVE")
 CPAPI = os.path.join(os.path.dirname(os.path.abspath(cpapi.__file__)), "cpapi.py")
 p = subprocess.run(
-    [sys.executable, CPAPI, "run", BIN, d, "--code", "games/snake.py", "--wait", "snake from /games"],
+    [sys.executable, CPAPI, "run", BIN, d, "--code", "games/snake.py"]
+    + ["--wait", "snake from /games"],
     capture_output=True,
     timeout=60,
     env=HEADLESS,
