@@ -30,6 +30,9 @@
 - `CIRCUITPY_PICO_BRIDGE=PORT` with more than one W bridge plugged in gave `_bleio` the virtual
   controller in place of that bridge's Bluetooth; it now takes the Bluetooth of the bridge on that
   port.
+- A program that loops without sleeping, with no display refreshing on its own, left the window
+  without events: Windows called it not responding after 5 s. The window now gets its events
+  every 50 ms whatever the program does.
 
 ## 1.1.0
 

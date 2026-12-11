@@ -8,6 +8,7 @@
 
 #include "after_run.h"
 #include "airlift.h"
+#include "desktop_port.h"
 #include "ble_host.h"
 #include "control_api.h"
 #include "desktop_pins.h"
@@ -28,10 +29,15 @@
 #include "common-hal/audioio/AudioOut.h"
 #endif
 
+#if CIRCUITPY_SDL
+static uint64_t _sdl_ms;                // desktop_host_ms() of the last window task
+#endif
+
 // Once per tick (1024 Hz while the display or sound keeps the tick on): window events, frames and
 // the audio queue. port_background_task() runs at every VM loop hook, far too often for these.
 void port_background_tick(void) {
     #if CIRCUITPY_SDL
+    _sdl_ms = desktop_host_ms();
     desktop_sdl_task();
     #endif
     #if CIRCUITPY_AUDIOIO
@@ -44,6 +50,15 @@ void port_background_tick(void) {
 }
 
 void port_background_task(void) {
+    #if CIRCUITPY_SDL
+    // With the tick off (a loop without sleep, a display without auto refresh) the window would
+    // get no events, and Windows calls it not responding after 5 s.
+    static uint8_t calls;
+    if (++calls == 0 && desktop_host_ms() - _sdl_ms >= 50) {
+        _sdl_ms = desktop_host_ms();
+        desktop_sdl_task();
+    }
+    #endif
     desktop_pin_backend_flush(false);
     after_run_task();
     control_api_vm_task();
