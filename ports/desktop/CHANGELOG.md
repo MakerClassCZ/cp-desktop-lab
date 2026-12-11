@@ -4,6 +4,9 @@
 
 ### Added
 
+- `picogame3d` (`mode7`, `road`, `road_edges`, `raycast`, `project`), as the boards with room for it
+  have, so picogame's 3D games run in the lab.
+
 - `measure.py` takes a module as its file or package folder (`mylibs/*.mpy`), searched before
   `--lib`, and `--recurse` also measures each library the modules import
   ([Measuring RAM](docs/measuring-ram.md)).

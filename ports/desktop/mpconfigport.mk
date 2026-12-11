@@ -105,6 +105,8 @@ CIRCUITPY_LIB_TLSF = 0
 ifneq ($(CIRCUITPY_DISPLAYIO_LVGL),1)
 CIRCUITPY_PICOGAME = 1
 CIRCUITPY_PICOGAME_FRAMEBUFFER = 1
+# mode7, road, raycast and project, as the boards with room for them have.
+CIRCUITPY_PICOGAME3D = 1
 endif
 
 # CIRCUITPY is memory mapped, so files can be read in place.
