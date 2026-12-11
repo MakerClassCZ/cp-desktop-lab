@@ -8,6 +8,10 @@
   `--lib`, and `--recurse` also measures each library the modules import
   ([Measuring RAM](docs/measuring-ram.md)).
 
+- On a handheld's KMS/DRM screen (a Miyoo Flip), SELECT and START held together on the game
+  controller end the program, as closing the window does on a desktop
+  ([Running the lab](docs/running.md#display-buttons-and-sound)).
+
 ### Changed
 
 - The Pico bridge takes up to 4 KB per USB transfer in place of one 64-byte packet: USB from the

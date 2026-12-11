@@ -180,6 +180,18 @@ bool desktop_sdl_init(uint32_t subsystems) {
     return true;
 }
 
+// SELECT and START held together on one controller.
+static bool _quit_held(SDL_JoystickID which) {
+    SDL_GameController *pad = SDL_GameControllerFromInstanceID(which);
+    return pad != NULL && SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_BACK)
+           && SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_START);
+}
+
+bool desktop_sdl_one_screen(void) {
+    const char *driver = SDL_GetCurrentVideoDriver();
+    return driver != NULL && SDL_strcasecmp(driver, "KMSDRM") == 0;
+}
+
 static bool _open(int width, int height) {
     if (_window != NULL) {
         return true;
@@ -382,6 +394,9 @@ void desktop_sdl_task(void) {
             case SDL_CONTROLLERBUTTONUP:
                 pressed = event.type == SDL_CONTROLLERBUTTONDOWN;
                 button = _pad_button(event.cbutton.button);
+                if (pressed && desktop_sdl_one_screen() && _quit_held(event.cbutton.which)) {
+                    desktop_power_off(0);
+                }
                 break;
             default:
                 break;

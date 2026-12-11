@@ -707,9 +707,8 @@ static bool _open(void) {
         _failed = true;
         return false;
     }
-    // KMS/DRM (a handheld) has one screen: a second window flashes over the display's.
-    const char *driver = SDL_GetCurrentVideoDriver();
-    if (driver != NULL && SDL_strcasecmp(driver, "KMSDRM") == 0) {
+    // A second window on a handheld's one screen flashes over the display's.
+    if (desktop_sdl_one_screen()) {
         _failed = true;
         return false;
     }
