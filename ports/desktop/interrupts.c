@@ -107,11 +107,17 @@ int64_t desktop_program_time(void) {
     return (int64_t)(((uint64_t)t.tv_sec * NS_PER_S + (uint64_t)t.tv_nsec + desktop_skipped_ns()) / NS_PER_S);
 }
 
-// The caller's loop waits out the last ms itself and so ends on time: a display's frame pacing
-// takes a late end for a missed frame.
-void desktop_fast_wait_ms(int timeout_ms) {
+// MICROPY_INTERNAL_WFE, for select.poll and a display's frame pacing. Fast time skips all but the
+// last ms, which the caller's loop waits out itself and so ends on time: a display's frame pacing
+// takes a late end for a missed frame. Otherwise it sleeps until a wake or for a ms, as an MCU
+// sleeps until its next interrupt or tick, so a waiting asyncio program leaves the CPU alone.
+void desktop_wfe_ms(int timeout_ms) {
     if (desktop_options.fast_time && timeout_ms > 1) {
         desktop_skip_ns((uint64_t)(timeout_ms - 1) * 1000000ULL);
+        return;
+    }
+    if (timeout_ms != 0) {
+        desktop_wait_for_interrupt(1);
     }
 }
 

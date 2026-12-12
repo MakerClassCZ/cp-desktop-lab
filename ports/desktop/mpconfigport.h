@@ -106,9 +106,9 @@ unsigned desktop_display_area_buffer_size(void);
 // Also includes mpconfigboard.h
 #include "py/circuitpy_mpconfig.h"
 
-// select.poll waits out its timeout here (interrupts.c): nothing, unless fast time skips it.
-void desktop_fast_wait_ms(int timeout_ms);
-#define MICROPY_INTERNAL_WFE(TIMEOUT_MS) desktop_fast_wait_ms(TIMEOUT_MS)
+// select.poll and a display's frame pacing wait here (interrupts.c): a ms at most, or fast time skips.
+void desktop_wfe_ms(int timeout_ms);
+#define MICROPY_INTERNAL_WFE(TIMEOUT_MS) desktop_wfe_ms(TIMEOUT_MS)
 
 // The board file's names become qstrs in each VM (board_file.c), so Tab in the REPL offers them.
 void board_file_intern_names(void);
