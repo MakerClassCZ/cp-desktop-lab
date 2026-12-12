@@ -641,7 +641,12 @@ class Board:
         matched, lost). With wait, up to that text, waiting up to timeout for it; without, up to
         timeout for anything. lost: some of it was gone from the program's buffer."""
         attr = "offset" if stream == "console" else "trace_offset"
-        r = self._stream("/api/" + stream, attr, None, wait, timeout)
+        # The server waits at most a minute a request: ask again until the time is up.
+        end = time.time() + timeout
+        while True:
+            r = self._stream("/api/" + stream, attr, None, wait, max(0, end - time.time()))
+            if r["matched"] or (wait is None and r["data"]) or time.time() >= end:
+                break
         setattr(self, attr, r["next"])
         return (upto_next(r) if r["matched"] else r["data"]), r["matched"], r["lost"]
 
