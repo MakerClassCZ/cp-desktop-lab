@@ -5,7 +5,7 @@
 # pause, disconnect and terminate. First what the adapter refuses: anything but DAP's framing
 # (a web page's POST), requests before initialize, a launch without the token.
 import hashlib, json, os, re, shutil, socket, time
-from harness import HEADLESS, Run, T, check
+from harness import HEADLESS, Run, T, check, launch
 
 D = os.path.join(T, "DAPDRIVE")
 PORT = 5699
@@ -747,3 +747,39 @@ finally:
     p.stop()
 print("--- tail ---")
 print(text().replace("\x1b", "^[")[-500:])
+
+# Without a tracer, a call and a generator's resume make no frame object.
+with launch('print("ready")\n') as b:
+    b.wait("Code done running.", timeout=15)
+    out = b.exec(
+        "import gc, sys\n"
+        "def f():\n    return 1\n"
+        "def g():\n    while True:\n        yield 1\n"
+        "it = g()\n"
+        "a = n = _ = 0\n"
+        "gc.collect()\n"
+        "gc.disable()\n"
+        "a = gc.mem_alloc()\n"
+        "for _ in range(1000):\n    n += f() + next(it)\n"
+        "a = gc.mem_alloc() - a\n"
+        "gc.enable()\n"
+        "print('alloc', hasattr(sys, 'settrace'), n, a)"
+    )
+    m = re.search(r"alloc True 2000 (\d+)", out)
+    check(
+        "no tracer: calls and resumes allocate nothing",
+        m is not None and int(m.group(1)) < 256,
+        out,
+    )
+    # A tracer set inside a function: a new frame's f_back is still the caller.
+    out = b.exec(
+        "seen = []\n"
+        "def tr(frame, event, arg):\n"
+        "    if event == 'call' and frame.f_code.co_name == 'inner':\n"
+        "        seen.append(frame.f_back.f_code.co_name)\n"
+        "def inner():\n    pass\n"
+        "def outer():\n    sys.settrace(tr)\n    inner()\n    sys.settrace(None)\n"
+        "outer()\n"
+        "print('back', seen)"
+    )
+    check("tracer set late: f_back is the caller", "back ['outer']" in out, out)

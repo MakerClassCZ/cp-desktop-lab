@@ -47,6 +47,10 @@
   `gc_realloc` or overlapped another object. The port's own fix for the same bug doubled
   upstream's when it was merged.
 
+- With `sys.settrace` built in, every call and generator resume made a frame object even with no
+  tracer set, so programs with many calls or generators ran slower and the GC ran more often
+  (generators up to hundreds of times slower). Frames are now made only while a tracer is set.
+
 - `keypad` gave events with key numbers that no key has (`<Event: key_number 32319 pressed>`) and
   stray releases when a program read `events` in a tight loop: the timer thread queues each event
   in two parts and the VM could read between them. Reading and clearing the queue now hold the

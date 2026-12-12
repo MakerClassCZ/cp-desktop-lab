@@ -158,7 +158,8 @@
     assert(code_state != code_state->prev_state); \
     code_state->prev_state = MP_STATE_THREAD(current_code_state); \
     assert(code_state != code_state->prev_state); \
-    if (!mp_prof_is_executing) { \
+    /* CIRCUITPY-CHANGE: a frame object only while tracing; f_back makes a caller's on demand. */ \
+    if (!mp_prof_is_executing && MP_STATE_THREAD(prof_trace_callback)) { \
         mp_prof_frame_enter(code_state); \
     } \
 } while(0)

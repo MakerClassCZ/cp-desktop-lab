@@ -100,7 +100,14 @@ static void frame_attr(mp_obj_t self_in, qstr attr, mp_obj_t *dest) {
         case MP_QSTR_f_back:
             dest[0] = mp_const_none;
             if (o->code_state->prev_state) {
-                dest[0] = MP_OBJ_FROM_PTR(o->code_state->prev_state->frame);
+                // CIRCUITPY-CHANGE: a caller that ran before the tracer has no frame yet.
+                mp_code_state_t *prev = o->code_state->prev_state;
+                if (prev->frame == NULL) {
+                    prev->frame = MP_OBJ_TO_PTR(mp_obj_new_frame(prev));
+                }
+                if (prev->frame != NULL) {
+                    dest[0] = MP_OBJ_FROM_PTR(prev->frame);
+                }
             }
             break;
         case MP_QSTR_f_code:
