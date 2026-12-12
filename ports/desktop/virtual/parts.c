@@ -359,7 +359,9 @@ part_t *parts_add(part_kind_t kind, uint8_t pin, const char *name, const char *o
     snprintf(p->name, sizeof(p->name), "%s", name);
     _options(p, options, why);
     if (fresh && (kind == PART_ANALOG || kind == PART_MIC)) {
-        p->value = 32768;
+        // A released trigger reads 0 even before a controller says so.
+        bool trigger = p->axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT || p->axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT;
+        p->value = kind == PART_ANALOG && trigger ? 0 : 32768;
     }
     if (kind == PART_BUTTON || kind == PART_SWITCH) {
         _drive(p);

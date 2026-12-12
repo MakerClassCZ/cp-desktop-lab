@@ -227,8 +227,8 @@ while True:
     STICKS,
 )
 check(
-    "sticks and triggers move their AnalogIn: centred at rest, 0-65535 at the ends",
-    "ready [32768, 32768, 32768, 32768]" in out
+    "sticks and triggers move their AnalogIn: a stick rests at 32768, a trigger at 0",
+    "ready [32768, 32768, 32768, 0]" in out
     and "axes [0, 65535, 32768, 65535]" in out
     and "axes [32768, 65535, 32768, 0]" in out,
     out,
