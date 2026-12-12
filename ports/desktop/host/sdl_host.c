@@ -399,9 +399,15 @@ void desktop_sdl_task(void) {
                     desktop_power_off(0);
                 }
                 break;
-            case SDL_CONTROLLERDEVICEADDED:
-                SDL_GameControllerOpen(event.cdevice.which);
+            case SDL_CONTROLLERDEVICEADDED: {
+                SDL_GameController *pad = SDL_GameControllerOpen(event.cdevice.which);
+                // SDL sends no motion for where a stick rests until it moves, so start from there.
+                for (int i = 0; pad != NULL && i < SDL_CONTROLLER_AXIS_MAX; i++) {
+                    axis[i] = SDL_GameControllerGetAxis(pad, i);
+                    moved[i] = true;
+                }
                 break;
+            }
             case SDL_CONTROLLERBUTTONDOWN:
             case SDL_CONTROLLERBUTTONUP:
                 pressed = event.type == SDL_CONTROLLERBUTTONDOWN;
