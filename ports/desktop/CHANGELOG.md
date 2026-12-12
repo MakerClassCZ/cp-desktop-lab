@@ -42,6 +42,11 @@
 
 ### Fixed
 
+- The GC could corrupt the heap after a buffer grew in place (`bytearray +=`, `list.append`):
+  the sweep left its last block marked as used, and a later growth tripped an assertion in
+  `gc_realloc` or overlapped another object. The port's own fix for the same bug doubled
+  upstream's when it was merged.
+
 - `keypad` gave events with key numbers that no key has (`<Event: key_number 32319 pressed>`) and
   stray releases when a program read `events` in a tight loop: the timer thread queues each event
   in two parts and the VM could read between them. Reading and clearing the queue now hold the

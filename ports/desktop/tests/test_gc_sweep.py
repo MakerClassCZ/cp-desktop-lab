@@ -7,7 +7,7 @@ each on a drive of its own, for six seconds.
 """
 
 import os, subprocess, time
-from harness import BIN, HEADLESS, T, check, drive
+from harness import BIN, HEADLESS, T, check, drive, launch
 
 CODE = """objs = [open("code.py"), open("code.py")]
 grid = [(4, 5, 6)] * 64
@@ -44,4 +44,40 @@ for p, log in runs:
 check(
     "generator bytes over a growing heap", faults == 0, "%d of 6 runs faulted: %s" % (faults, last)
 )
+
+# Buffers grown in place, freed and collected in a fixed order: a growth to the last used block
+# must leave it to the sweep, else its last block stays a tail and a later growth trips on it.
+GROW = """import gc, time
+seed = 12345
+def rnd(n):
+    global seed
+    seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF
+    return seed % n
+bufs = [None] * 16
+fills = [0] * 16
+bad = 0
+t = time.monotonic()
+while time.monotonic() - t < 2:
+    i = rnd(16)
+    op = rnd(10)
+    if op < 6:
+        if bufs[i] is None:
+            fills[i] = 65 + rnd(26)
+            bufs[i] = bytearray()
+        bufs[i] += bytes([fills[i]]) * (1 + rnd(300))
+    elif op < 9:
+        b = bufs[i]
+        if b is not None and b.count(bytes([fills[i]])) != len(b):
+            bad += 1
+        bufs[i] = None
+    else:
+        gc.collect()
+print("bad", bad)
+"""
+with launch(GROW) as b:
+    try:
+        out = b.wait("Code done running.", timeout=20)
+    except Exception as e:
+        out = "%r %s" % (e, "".join(b.stderr)[-400:])
+check("buffers grown in place, freed and collected", "bad 0" in out, out[-600:])
 print("DONE")
