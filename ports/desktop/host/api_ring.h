@@ -20,6 +20,7 @@ typedef struct api_ring {
     char *data;
     size_t cap;
     uint64_t end;               // bytes written so far; the ring holds the last cap of them
+    bool closed;                // nothing more comes: a read waits no longer
 } api_ring_t;
 
 bool api_ring_init(api_ring_t *ring, size_t cap);
@@ -28,6 +29,9 @@ void api_ring_write(api_ring_t *ring, const char *data, size_t len);
 
 // The offset after the last byte written.
 uint64_t api_ring_end(api_ring_t *ring);
+
+// Ends the reads that wait, and keeps later ones from waiting: this process writes no more.
+void api_ring_close(api_ring_t *ring);
 
 typedef struct {
     uint64_t start, end;        // the bytes returned: [start, end)

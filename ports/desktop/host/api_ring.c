@@ -17,6 +17,7 @@ bool api_ring_init(api_ring_t *ring, size_t cap) {
     }
     ring->cap = cap;
     ring->end = 0;
+    ring->closed = false;
     pthread_mutex_init(&ring->lock, NULL);
     pthread_cond_init(&ring->grew, NULL);
     return true;
@@ -71,6 +72,16 @@ uint64_t api_ring_end(api_ring_t *ring) {
     return end;
 }
 
+void api_ring_close(api_ring_t *ring) {
+    if (ring->data == NULL) {
+        return;                 // never made
+    }
+    pthread_mutex_lock(&ring->lock);
+    ring->closed = true;
+    pthread_cond_broadcast(&ring->grew);
+    pthread_mutex_unlock(&ring->lock);
+}
+
 size_t api_ring_read(api_ring_t *ring, uint64_t since, const char *text, int timeout_ms,
     size_t max, char **out, api_ring_read_t *info) {
     struct timespec deadline;
@@ -105,6 +116,9 @@ size_t api_ring_read(api_ring_t *ring, uint64_t since, const char *text, int tim
             }
             searched = ring->end;
         } else if (ring->end > from) {
+            break;
+        }
+        if (ring->closed) {
             break;
         }
         if (timeout_ms <= 0 || pthread_cond_timedwait(&ring->grew, &ring->lock, &deadline) != 0) {

@@ -406,6 +406,14 @@ with launch(LOOP) as b:
     again = b.info()
     check("a new boot id after the reset", again["boot"] != first["boot"], (first, again))
     check("exec works after the reset", b.eval("6*7", interrupt=True) == "42")
+    # A wait that reaches the program before it resets: on Windows the old process lives on.
+    b.exec("import microcontroller, time", interrupt=True)
+    b.write("time.sleep(0.5); microcontroller.reset()\r")
+    try:
+        b.wait("Hello", timeout=10)
+        check("a wait begun before a reset is answered by the new program", True)
+    except Exception as e:
+        check("a wait begun before a reset is answered by the new program", False, repr(e))
     p = b.process
     b.quit()
     try:

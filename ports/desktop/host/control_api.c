@@ -1914,6 +1914,10 @@ void control_api_stop(void) {
     if (_listener != BAD_SOCKET) {
         close_socket(_listener);
         _listener = BAD_SOCKET;
+        // A Windows reset leaves this process waiting for the next one: a reader waiting here
+        // (for "up", say) is answered now and asks again, reaching the next process.
+        api_ring_close(&_console);
+        api_ring_close(bus_trace_kept());
         char port[16];
         snprintf(port, sizeof(port), "%d", _port);
         platform_set_env(RESTART_PORT_ENV, port);

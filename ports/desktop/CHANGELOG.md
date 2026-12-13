@@ -54,6 +54,10 @@
 
 - Windows: the first run of a drive just unpacked or filled reloaded `code.py` once or twice,
   as NTFS updates a folder's own times the first time it is opened after files were made in it.
+- Windows: a control API client waiting for the console as the program reset (`wait("up")`
+  after `microcontroller.reset()`) could get no answer until its time was up: the old process,
+  which waits for the new one, held the request. It answers at the reset now, and the client asks
+  the new process.
 
 - `adafruit_hid` waited for USB without end (`Keyboard(usb_hid.devices)` never returned):
   `supervisor.runtime.usb_connected` is `True`, as on a board at a computer.
