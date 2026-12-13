@@ -57,10 +57,22 @@ static void get_pin_name(const mcu_pin_obj_t *self, qstr *package, qstr *module,
 void shared_bindings_microcontroller_pin_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_t kind) {
     mcu_pin_obj_t *self = MP_OBJ_TO_PTR(self_in);
     qstr package = MP_QSTR_Pin;
-    qstr module;
     qstr name = MP_QSTR_Pin;
 
+    // CIRCUITPY-CHANGE: a pin no qstr names prints by a mutable board's string name, if any.
+    qstr module = 0;
     get_pin_name(self, &package, &module, &name);
+    if (module == 0) {
+        const mp_map_t *board_map = &board_module_globals.map;
+        for (size_t i = 0; i < board_map->alloc; i++) {
+            if (mp_map_slot_is_filled(board_map, i) && board_map->table[i].value == self_in) {
+                mp_printf(print, "%q.%s", MP_QSTR_board, mp_obj_str_get_str(board_map->table[i].key));
+                return;
+            }
+        }
+        mp_printf(print, "%q.%q", MP_QSTR_microcontroller, MP_QSTR_Pin);
+        return;
+    }
     if (package) {
         mp_printf(print, "%q.%q.%q", package, module, name);
     } else {

@@ -5,7 +5,7 @@ Notes for whoever continues this port on another machine. The user-facing docume
 
 ## Branch and layout
 
-Branch `desktop` of MakerClassCZ/cp-desktop-lab, rebased on adafruit/circuitpython `main`. Everything of the port
+Branch `desktop` of MakerClassCZ/cp-desktop-lab, with adafruit/circuitpython `main` merged in. Everything of the port
 is under `ports/desktop/`; the shared code carries small `CIRCUITPY-CHANGE` edits for the host
 (clang, MinGW, `supervisor_vfs` host directories, `sys.settrace` with `frame.f_locals`, the
 `port_before_user_code()` hook). Commits carry no Co-Authored-By or similar trailers.
@@ -43,24 +43,34 @@ functions of `platform/platform.h` are each system's own.
 | `tools/bootstrap.sh` | submodules and the Windows toolchain on a fresh machine |
 | `tools/package-windows.sh` | the zip for Windows users |
 
-The shared changes outside the port, in case of a rebase: `py/circuitpy_mpconfig.h` (alloca on
-Windows, clang passes the GCC version check, `CIRCUITPY_FILESYSTEM_POSIX`), `py/circuitpy_defns.mk`
-untouched but its GCC-only flags are filtered in the Makefile for clang, `supervisor/filesystem.h`
-and `supervisor/shared/filesystem.c` (the host-directory variant beside FAT and littlefs),
-`supervisor/shared/port.c` (TLSF defaults only with TLSF, `port_before_user_code`), `main.c`
-(the hook), `shared-module/storage/__init__.c` (`map_file` by mmap or MapViewOfFile),
-`shared-module/terminalio/Terminal.c` (no nested function), `supervisor/shared/web_workflow/web_workflow.c`
-(no `strchrnul`; `mdns.Server(wifi.radio)` is the workflow's on a host network too; the
-listeners, `display_stream.c`'s too, bind `supervisor_web_workflow_host()`, weak, "" on boards), `extmod/vfs_posix*.c/.h` (public struct with a blockdev prefix, static init,
-file descriptor accessor, no VfsPosix stdio; with a root, a path is resolved and refused when `..`
-or a link leads out of it, `supervisor_filesystem_posix_confined()` saying whether to,
-`mp_vfs_posix_inside()` shared with `filesystem.c`'s web workflow paths), `py/emitbc.c`, `py/emitglue.h`, `py/profile.c`,
-`py/objcell.c` (local names for `f_locals`; `f_catches` for the debugger's uncaught exceptions),
-`py/vm.c` (settrace only: each traced instruction saves `exc_sp_idx`; a jump back retraces its
-line, not FOR_ITER), `py/compile.c` (while a trace function is set, `for ... in range()` and
-`while` compile with the test at the top), `shared-bindings/microcontroller/Pin.c` (a pin's
-repr skips board names that are strings, not qstrs; `assert_pin_free()` calls
-`port_pin_in_use()`, weak in `supervisor/shared/port.c`, before it raises "in use"), `lib/tjpgd/src/tjpgd.h` (`_MSC_VER`).
+## Changes outside the port, and merging upstream
+
+Upstream is merged into `desktop`, not rebased under it: `git merge upstream/main`, or a release
+tag. Before a merge, `tools/upstream-overlap.sh` lists the files changed on both sides since the
+last one with upstream's commits on each. Read those commits even where git merges cleanly: when
+upstream fixed `gc_realloc` the day before the port did, the two fixes merged without a conflict
+into a heap corruption (`39d078414d`). So before fixing shared code here, look at upstream `main`,
+and send upstream what is not the port's own. After the merge, run the tests the table names for
+the files that overlapped.
+
+The script fails when a file changed outside the port is not in this table, so the table stays
+whole.
+
+| what | where | why | checked by |
+|---|---|---|---|
+| host compilers | `py/circuitpy_mpconfig.h` (alloca on Windows, clang passes the GCC version check, `CIRCUITPY_FILESYSTEM_POSIX`), `py/mpprint.c` (`%q` read as unsigned int: 64-bit Windows), `shared-module/terminalio/Terminal.c` (no nested function), `lib/tjpgd/src/tjpgd.h` (`_MSC_VER`) | clang, MinGW and 64-bit hosts; upstream candidates | the CI builds and tests on macOS and Windows |
+| build switches | `py/circuitpy_mpconfig.mk` (`CIRCUITPY_HOSTNETWORK` and `CIRCUITPY_SDL` settable, `CIRCUITPY_LIB_TLSF` as a define, `CIRCUITPY_BLE_DISCOVERY_WAIT`), `py/circuitpy_defns.mk` (the HCI stack's new files, AES for its Security Manager; its GCC-only flags are filtered in the Makefile for clang) | modules only this port builds | the build, `test_ble_smp.py` |
+| the host-directory drive | `supervisor/filesystem.h`, `supervisor/shared/filesystem.c` (the variant beside FAT and littlefs), `extmod/vfs_posix.c`, `extmod/vfs_posix.h`, `extmod/vfs_posix_file.c` (public struct with a blockdev prefix, static init, file descriptor accessor, no VfsPosix stdio; with a root, a path is resolved and refused when `..` or a link leads out of it, `supervisor_filesystem_posix_confined()` saying whether to, `mp_vfs_posix_inside()` shared with the web workflow's paths), `shared-module/storage/__init__.c` (`map_file` by mmap or MapViewOfFile) | CIRCUITPY as a folder of the computer | `test_folder.py`, `test_image.py`, `test_lib.py` |
+| hooks for the port | `main.c`, `supervisor/port.h`, `supervisor/shared/port.c` (`port_before_user_code()`, `port_board_id()`, TLSF defaults only with TLSF), `py/modsys.c`, `shared-bindings/os/__init__.c` (platform and machine named at run time), `shared-bindings/microcontroller/Pin.c`, `shared-bindings/microcontroller/Pin.h` (a pin's repr takes a board name that is a string only when no qstr names the pin; `port_pin_in_use()`, weak, before "in use" is raised), `shared-bindings/supervisor/Runtime.c` (`CIRCUITPY_PORT_USB_CONNECTED` answers `usb_connected` without a USB device stack) | a board picked at start-up, the debugger | `test_board_option.py`, `test_dap.py`, `test_panel.py`, `test_usb.py` |
+| hooks for virtual devices | `shared-module/adafruit_bus_device/`, `shared-module/i2cdisplaybus/`, `shared-module/busdisplay/`, `shared-module/epaperdisplay/` (weak `*_port_attach()` before a driver's probe or init sequence) | a model attached for the driver that asks | `test_i2c_virtual.py`, `test_displays.py`, `test_epaper.py`, `test_lvgl.py` |
+| frame pacing | `shared-module/busdisplay/legacy/BusDisplay.c`, `shared-module/framebufferio/legacy/FramebufferDisplay.c` (`CIRCUITPY_DISPLAY_PACE_WAIT`) | the wait for the next frame sleeps | `test_idle_cpu.py` |
+| the debugger | `py/emitbc.c`, `py/emitglue.h`, `py/profile.c`, `py/objcell.c` (local names for `f_locals`; `f_catches` for uncaught exceptions), `py/vm.c` (settrace only: each traced instruction saves `exc_sp_idx`; a jump back retraces its line, not FOR_ITER), `py/compile.c` (while a trace function is set, `for ... in range()` and `while` compile with the test at the top) | `sys.settrace` enough for a debug adapter | `test_dap.py` |
+| the measuring build | `py/gc.c`, `py/gc.h`, `py/modgc.c`, `py/qstr.c` (all under `CIRCUITPY_MEASURE`) | a board's RAM use counted on the host | `check_measure.py` |
+| keypad | `shared-module/keypad/` (the queue read and the first scan with the tick held off) | a race with the tick thread; upstream candidate | `test_gamepad.py` |
+| the HCI host stack | `devices/ble_hci/`, `shared-bindings/_bleio/`, `supervisor/shared/bluetooth/`, `ports/raspberrypi/common-hal/_bleio/` (`cyw43_hci.c`, the Pico bridge firmware's controller) | pairing, bonding, a central, the BLE workflow on a host adapter; the fixes go upstream in parts (#11750 is in) | `test_ble.py`, `test_ble_central.py`, `test_ble_smp.py`, `test_ble_workflow.py` |
+| the web workflow | `supervisor/shared/web_workflow/` (no `strchrnul`; `mdns.Server(wifi.radio)` is the workflow's on a host network too; the listeners bind `supervisor_web_workflow_host()`, weak, "" on boards) | the workflow on the computer's network | `test_folder.py`, `test_mdns.py` |
+| LZ4 | `lib/lz4/` (vendored) | `--fast-display` frames from the Pico bridge | `test_pico_lz4.py` |
+| the repository | `.github/`, `.pre-commit-config.yaml`, `.codespell/ignore-words.txt`, `tools/ci_fetch_deps.py` | the lab's README, workflow and checks | the workflows |
 
 ## Build
 
@@ -83,14 +93,13 @@ This path has not been tried; expect some friction in the shared Makefiles. An a
 in Git Bash can run the MSYS2 shell for the build:
 `C:/msys64/msys2_shell.cmd -ucrt64 -defterm -no-start -here -c "make ..."`.
 
-Windows is tested on the user's PC: the same `tests/` with Python for Windows against the `.exe`.
+CI builds every target and runs `tests/` on Linux, macOS and Windows (`.github/workflows/desktop.yml`);
+on Windows the same scripts run with Python for Windows against the `.exe`.
 
-macOS has no build yet. `platform/posix/` is written for Linux where macOS differs, so a macOS
-build needs its own: the drive watcher (inotify; FSEvents or kqueue), HID (hidraw; IOKit), the
-reset and the program's directory (`/proc/self/exe`; `_NSGetExecutablePath`), the Wi-Fi name
-(nmcli), and `sys.platform` (`darwin`, `boards/desktop/mpconfigboard.h` has the branch). The
-GPIO character device is Linux's and stays refused elsewhere; `tools/cpapi.py`'s parent-death
-signal and the tests' `/proc` checks are Linux-only too.
+macOS (Apple silicon) builds natively, see docs/building.md. `platform/macos/` holds what it does
+its own way: the drive watcher (FSEvents), HID and finding serial ports (IOKit); the smaller
+differences are `__APPLE__` branches in `platform/posix/`. The GPIO character device is Linux's
+and stays refused elsewhere; the tests' `/proc` checks are Linux-only too.
 
 ## The measuring programs
 

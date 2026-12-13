@@ -105,6 +105,9 @@ jobs:
         run: |
           sudo apt-get install -yq socat ffmpeg
           sh ports/desktop/tools/ci-test.sh ports/desktop/build-${{ matrix.target }}/circuitpython
+      - name: The handheld package
+        if: matrix.target == 'linux' && runner.arch == 'ARM64'
+        run: python3 ports/desktop/tests/check_handheld.py dist/circuitpython-linux-handheld ports/desktop/build-linux/circuitpython
       - name: The measuring programs (Linux)
         if: matrix.target == 'linux-i386'
         run: python3 ports/desktop/tests/check_measure.py dist/circuitpython-measure-linux
@@ -315,6 +318,7 @@ jobs:
           | VS Code | `cp-desktop-lab-*.vsix` (Extensions > ... > Install from VSIX) |
           | A Pico as `--board pico` | `pico-bridge-pico.uf2`, `-picow`, `-pico2`, `-pico2w` (a Pico W or Pico 2 W is also a Bluetooth controller) |
           | Measuring the RAM of a library | `circuitpython-measure-*` |
+          | A program as a port on a Linux handheld (PortMaster) | `circuitpython-linux-handheld.zip` |
 
           The `-debug` packages have the same programs with their symbols, for a crash's backtrace.
           EOF

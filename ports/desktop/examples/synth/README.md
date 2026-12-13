@@ -7,7 +7,7 @@ send Control Changes.
 
 From a release package:
 
-    circuitpython --drive examples/synth/CIRCUITPY --board-file examples/synth/board.toml
+    ./circuitpython --drive examples/synth/CIRCUITPY --board-file examples/synth/board.toml
 
 From the port's directory after a build:
 

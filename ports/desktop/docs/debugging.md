@@ -85,7 +85,7 @@ in `circuitpython.dSYM` beside it.
 
 ## Comparing two builds
 
-`python3 tools/cpapi.py ab PROGRAM_A PROGRAM_B CODE` runs CODE `--runs` times (5) on each of two
+`python3 cpapi.py ab PROGRAM_A PROGRAM_B CODE` runs CODE `--runs` times (5) on each of two
 programs and prints a Markdown table for an issue or a PR: how many runs ended well, in an
 exception (the most common one), a hard fault or not in time, the pins left claimed, each run's
 outcome and the last line printed. A run that ended well and reported a result with

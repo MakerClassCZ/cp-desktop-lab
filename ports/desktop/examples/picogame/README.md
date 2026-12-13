@@ -8,7 +8,7 @@ board panel.
 
 From a release package:
 
-    circuitpython --drive examples/picogame/CIRCUITPY --board-file boards/files/picopad.toml
+    ./circuitpython --drive examples/picogame/CIRCUITPY --board-file boards/files/picopad.toml
 
 From the port's directory after a build:
 

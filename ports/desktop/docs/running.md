@@ -5,8 +5,11 @@
 ## Run
 
 ```
-build-linux/circuitpython [OPTION]...
+./circuitpython [OPTION]...
 ```
+
+from the folder of an unpacked package; `build-linux/circuitpython` in the port's directory after
+a build ([Building the lab](building.md)).
 
 `--help` lists every option. An option's value follows it (`--board ft232h`) or joins it with `=`
 (`--board=ft232h`); a size takes `K`, `M` or `G` (`--heap 512K`, `--ram 64M`), and without one is
@@ -153,22 +156,28 @@ F12 or `kill -USR1` saves a screenshot, `screenshot-NNN.bmp` or the file named b
 
 ## A program as a handheld's port
 
-`tools/make_port.py` makes a CIRCUITPY drive a [PortMaster](https://portmaster.games) port, for
-the Linux handhelds that run it (a Miyoo Flip, an Anbernic RG28XX):
+`make_port.py` makes a CIRCUITPY drive a [PortMaster](https://portmaster.games) port, for the
+Linux handhelds that run it on a 64-bit ARM processor (tried on a Miyoo Flip and an Anbernic
+RG28XX). It comes in a package of its own, `circuitpython-linux-handheld.zip` of the same release,
+with the lab's program for the handheld beside it. Unpack that anywhere and run it there:
 
 ```
-python3 tools/make_port.py examples/picogame/CIRCUITPY --title "CP Ship" --binary circuitpython-aarch64
+python3 make_port.py path/to/CIRCUITPY --title "CP Ship" --program path/to/circuitpython
 ```
 
-`--binary` is the `circuitpython` program of the `circuitpython-linux-aarch64` package. The zip
-holds the launcher script and a folder with that program, the drive, a board file for the
-buttons (the PicoPad's, `--board-file` for another), one for the sticks and triggers
-(`boards/files/sticks.toml`, `board.JOYSTICK_X` and the like; `--sticks ""` leaves it out), `port.json`, `gameinfo.xml`, the licences
-(`--license NAME=FILE` adds the program's) and a 640x480 screenshot, taken from the drive run
-headless in this computer's lab (`--program`) or given with `--screenshot`. Copy it to
+`--program` is the lab on this computer, which runs the drive headless for the port's 640x480
+screenshot; `--screenshot FILE.png` gives one instead. The zip it writes holds the launcher script
+and a folder with the handheld's program, the drive, a board file for the buttons, one for the
+sticks and triggers (`boards/files/sticks.toml`, `board.JOYSTICK_X` and the like; `--sticks ""`
+leaves it out), `port.json`, `gameinfo.xml` and the licences (`--license NAME=FILE` adds the
+program's). The buttons get a PicoPad's names (`board.SW_UP` ... `board.SW_R`), so a program
+written for that board runs unchanged; `--board-file` takes another board file. Copy the zip to
 PortMaster's `autoinstall` folder, or unpack it in the ports folder. The launcher takes
 PortMaster's settings for the handheld (its SDL and controller mapping, a rotated screen); START
 with SELECT or MENU quits.
+
+In a clone the script is `tools/make_port.py`, and `--binary` gives it the `circuitpython` program
+of the `circuitpython-linux-aarch64` package.
 
 ## Network
 

@@ -2,6 +2,26 @@
 
 [All pages](../README.md)
 
+## A first try
+
+`cpapi.py`, beside the program in a package (`tools/cpapi.py` in a clone), runs a drive without
+a window and plays a playbook to it. From the package's folder, with Python 3 on the computer,
+save three lines as `temperature.txt`:
+
+```
+wait "Temperature: 22.0 C"
+set BME280.temperature 30
+wait "Temperature: 30.0 C" 5000
+```
+
+```
+python3 cpapi.py run ./circuitpython examples/bme280/CIRCUITPY --playbook temperature.txt --wait "Temperature: 30.0 C"
+```
+
+The console it prints has the first reading and then `Temperature: 30.0 C`; `--wait` ends the
+run there, since the example loops for ever. On Windows the commands are `python` and
+`.\circuitpython.exe`. [The playbook](#the-playbook) has the rest of its lines.
+
 ## Controlling the program: --api
 
 `--api [PORT]` opens a local HTTP interface for other programs (an editor, tests, an AI agent's
@@ -66,16 +86,20 @@ virtual board. After `microcontroller.reset()` the program listens on the same p
 same token; a console or trace read that gives the `boot` its offset came from (`&boot=ID`), or an
 offset past the end, reads the new run from its start.
 
-`tools/cpapi.py` is a client with no dependencies beyond Python's own library:
+`cpapi.py` is a client with no dependencies beyond Python's own library. This one drives
+`examples/parts`, from the package's folder:
 
 ```python
+import time
 from cpapi import Board
-with Board.launch("./circuitpython", "CIRCUITPY", board_file="feather.toml") as b:
-    b.wait("ready")                     # the console, no sleeping
-    b.press("BUTTON_A")
-    b.wait("pressed")
-    assert b.part("LED")["value"]
+with Board.launch("./circuitpython", "examples/parts/CIRCUITPY") as b:
+    b.wait("Hold BUTTON")               # the console, no sleeping
+    b.press("BUTTON")
+    time.sleep(0.2)                     # the program reads the button every 50 ms
+    assert b.part("LAMP")["value"]
+    b.release("BUTTON")
     b.set("ENV.temperature", 29.5)
+    b.wait("temperature 29.5 C")
     print(b.eval("6 * 7", interrupt=True))   # '42'
     open("screen.png", "wb").write(b.display())
     p = b.pixels()                      # the same picture as pixels
@@ -90,7 +114,7 @@ lists the pixels that differ from another `Picture` of the same size, or from a 
 `(x, y)` that gives the colour expected there, or `None` where any colour will do.
 `Picture.from_png()` reads a saved `display()`.
 
-`python3 tools/cpapi.py run PROGRAM CODE` runs a script once from the command line, with no
+`python3 cpapi.py run PROGRAM CODE` runs a script once from the command line, with no
 Python of one's own: CODE (a `.py` file as `code.py`, or a directory as the drive) headless until
 `code.py` ends or `--wait TEXT` comes, its console printed without the terminal's escapes.
 `--colors` adds the display's pixels per colour, `--png PATH` saves it, `--runs N` runs `code.py`
@@ -106,7 +130,7 @@ the memory outside the heap (see "What a run leaves behind" below).
 
 `b.attach_model(model, name=None, address=None, reload=False)` puts an `I2CModel` on the
 virtual I2C bus and serves it on a thread; it stays through reloads and is registered again
-after a reset (the program then starts once more). `python3 tools/cpapi.py model PORT FILE`
+after a reset (the program then starts once more). `python3 cpapi.py model PORT FILE`
 serves the model class in FILE to a running program until Ctrl-C or the program's end
 ([Models in Python](board-panel.md#models-in-python)).
 

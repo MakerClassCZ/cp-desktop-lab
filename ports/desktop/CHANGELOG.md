@@ -12,6 +12,10 @@
 - `tools/make_port.py` makes a CIRCUITPY drive a PortMaster port for Linux handhelds, with its
   screenshot taken in the lab ([A program as a handheld's port](docs/running.md#a-program-as-a-handhelds-port)).
 
+- `circuitpython-linux-handheld.zip`, a package of its own for `make_port.py`, with the lab's
+  program for a Linux handheld and the board files beside it, so `--binary` is no longer needed
+  ([A program as a handheld's port](docs/running.md#a-program-as-a-handhelds-port)).
+
 - `picogame3d` (`mode7`, `road`, `road_edges`, `raycast`, `project`), as the boards with room for it
   have, so picogame's 3D games run in the lab.
 
@@ -44,6 +48,13 @@
 
 - Windows: the first run of a drive just unpacked or filled reloaded `code.py` once or twice,
   as NTFS updates a folder's own times the first time it is opened after files were made in it.
+
+- `adafruit_hid` waited for USB without end (`Keyboard(usb_hid.devices)` never returned):
+  `supervisor.runtime.usb_connected` is `True`, as on a board at a computer.
+
+- Printing a pin that only a board file names (`EPD_SCK` of `feather.toml`, the bus's clock once
+  `SCK` names another pin) stopped the program on an assertion; it prints as `board.EPD_SCK`.
+
 - The GC could corrupt the heap after a buffer grew in place (`bytearray +=`, `list.append`):
   the sweep left its last block marked as used, and a later growth tripped an assertion in
   `gc_realloc` or overlapped another object. The port's own fix for the same bug doubled

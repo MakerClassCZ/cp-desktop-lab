@@ -2,7 +2,7 @@
 
 Every kind of part on the board panel at once, on the virtual board. From a release package:
 
-    circuitpython --drive examples/panel/CIRCUITPY --board-file examples/panel/board.toml
+    ./circuitpython --drive examples/panel/CIRCUITPY --board-file examples/panel/board.toml
 
 From the port's directory after a build:
 

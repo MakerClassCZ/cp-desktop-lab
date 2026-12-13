@@ -19,11 +19,26 @@ Apple silicon, or Linux on x86_64, aarch64 or i386. A Raspberry Pi with 64-bit R
 takes the aarch64 one. Unpack it and start the program from a terminal:
 
 ```
-circuitpython.exe                     # Windows; ./circuitpython on Linux and macOS
+./circuitpython                       # also in Windows PowerShell; .\circuitpython in cmd.exe
 ./circuitpython --drive path/to/project
 ./circuitpython --board-file boards/files/pybadge.toml   # a PyBadge's pin names, buttons and NeoPixels
 ./circuitpython --board ft232h        # real pins through an FT232H
 ```
+
+### Try a sensor without a board
+
+The package has the BME280 Learning Guide's example with its libraries. From the unpacked folder:
+
+```
+./circuitpython --drive examples/bme280/CIRCUITPY
+```
+
+The terminal prints `Temperature: 22.0 C` every two seconds. Two windows open: the display, and
+**CircuitPython board** with the sensor's sliders. Drag the temperature slider and the reading
+follows. The program is the one you would put on a board with a real BME280.
+
+Closing the display's window quits. Add `--code graph.py` to the command for the same sensor as
+a graph on the display.
 
 `./CIRCUITPY` is created on the first start. On Linux, SDL2 must be installed (`libsdl2-2.0-0`
 on Debian and Ubuntu). If macOS refuses to open the program (packages from before it was
@@ -52,11 +67,12 @@ has the details.
 The virtual board has the parts a project is built from, and the libraries of the bundle drive
 them as the real ones, so an idea can be tried before the hardware is ordered:
 
-- **25 I2C sensor and driver models**: BME280, BMP280, SHT31D, SHT4x, AHT20, SCD40 and SCD41
-  (CO2), MCP9808, LIS3DH, LSM6DS33, LIS3MDL, APDS9960, the DS3231 clock, the LC709203F and
-  MAX17048 fuel gauges, PCA9685 servos, the seesaw encoder and soil sensor, HT16K33 and
-  IS31FL3741 LED drivers, DRV2605 haptics, touch controllers and the Crickit. A driver that looks
-  for one gets it plugged in, and its values are sliders on the board panel.
+- **27 I2C sensor and driver models**: BME280, BMP280, SHT31D, SHT4x, AHT20, SCD40 and SCD41
+  (CO2), MCP9808, LIS3DH, LSM6DS33, LIS3MDL, the ADXL345 and ADXL375 accelerometers, APDS9960,
+  the DS3231 clock, the LC709203F and MAX17048 fuel gauges, PCA9685 servos, the seesaw encoder
+  and soil sensor, HT16K33 and IS31FL3741 LED drivers, DRV2605 haptics, the TSC2007, FT6206 and
+  CST816 touch controllers and the Crickit. A driver that looks for one gets it plugged in, and
+  its values are sliders on the board panel.
 - **Displays**: ST7789, ILI9341, HX8357, GC9A01 and ST7735 TFTs on SPI, SSD1306 OLEDs on I2C,
   e-paper, touchscreens.
 - **Parts on pins**: buttons, switches, potentiometers, LEDs and lamps, NeoPixels, servos, rotary
@@ -120,8 +136,8 @@ Its values are sliders on the board panel, and attributes in the REPL:
 >>> lab.attached["BME280"].temperature = 30
 ```
 
-`examples/bme280` in the package is that example with its libraries. `lab.parts` lists every part
-that can be plugged in; `lab.attach` and `lab.detach` plug them in and out from `code.py` or the
+`examples/bme280` in the package is that example with its libraries. `lab.parts` lists the parts
+a program can plug in; `lab.attach` and `lab.detach` plug them in and out from `code.py` or the
 REPL ([Plugging parts in from Python](../ports/desktop/docs/board-panel.md#plugging-parts-in-from-python)).
 In VS Code the extension steps through the code line by line and shows the variables. A computer
 runs Python much faster than a board and has more memory:

@@ -87,6 +87,19 @@ with launch('print("to the repl")\n', board='[pins]\nZQ_LAMP = "GPIO5"\n') as b:
         b.console(since=0)["data"][-300:],
     )
 
+# The bus's clock pin has no microcontroller name: once SCK names another pin, only the board
+# file's name is left to print it by
+out, _ = run(
+    'import board\nprint(board.ZQ_CLOCK, board.SCK)\nprint("printed")\n',
+    expect="printed",
+    board='[pins]\nZQ_CLOCK = "SCK"\nSCK = "GPIO5"\n',
+)
+check(
+    "a pin only the board file names prints",
+    "board.ZQ_CLOCK board.GPIO5" in out and "printed" in out,
+    out[-300:],
+)
+
 # --board gpiochip needs a GPIO chip of the kernel: without one (Windows, macOS, WSL) it says why and exits 2
 status, out = refused(["--board", "gpiochip", "--gpiochip", "/dev/nonexistent-gpiochip"])
 want = (

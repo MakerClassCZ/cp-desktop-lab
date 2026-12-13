@@ -266,3 +266,23 @@ Of the programs stopped at an empty address before: 0x30 15 of 17 run (LED Glass
 0x62, 0x60 and 0x40 three each. Five MCP9808 programs still stop on the Feather's board file,
 which puts a LIS3DH at 0x18 and the MCP9808 at 0x19; most TSC2007 demos stop on the images they
 show, which are not in the repository.
+
+## A run that counts crashes (2026-12-13)
+
+Until now a program counted as run when its process was there after the 10 seconds or had ended
+without a traceback. A hard fault restarts into safe mode and an assertion ends the process, so
+both counted. `classify()` now sorts them as `crashed`, and a start the port refuses as
+`not started`.
+
+Every program again (`FRESH=1`), the 1780 `code.py` files of the guides at 6654b2ce, each with its
+board file, on the Linux build 11.0.0-384-gc4d8aaff8: **1146 of 1751 CircuitPython programs run
+(65 %)**. Nine more would have counted before:
+
+- 7 crashed, all the same way: the guides' pin-finding scripts print every pin of the board, and
+  one that only the board file names (`EPD_SCK`) stopped on an assertion in `find_qstr`. With
+  that fixed all seven run.
+- 2 did not start: the survey gave them `airlift_featherwing.toml` alone, which adds to a
+  Feather's file and names its `D13`.
+
+Against the run of 2026-12-08 (1157 by the old count, another machine), 11 programs run that did
+not and 13 stopped on something else: within what a single run moves by, as noted above.

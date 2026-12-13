@@ -58,7 +58,24 @@ so an old link to a section here finds it below.
   - <a id="measuring-the-ram-of-a-library"></a>[Measuring the RAM of a library](docs/measuring-ram.md#measuring-the-ram-of-a-library)
 - **[Building the lab](docs/building.md)**: From source on Linux, macOS and for Windows.
   - <a id="build"></a>[Build](docs/building.md#build)
-- **[What Learning Guide code runs](docs/learning-guide-survey.md)**: A survey of 200 Learning Guide programs.
+- **[What Learning Guide code runs](docs/learning-guide-survey.md)**: A survey of the Learning Guides' `code.py` programs: how many run, and what stops the rest.
+
+## The scripts around the program
+
+| Script | For | Where it is |
+|---|---|---|
+| `cpapi.py` | [driving the program from Python or the command line](docs/automation.md) | beside the program in every package |
+| `cp_mcp.py` | [the MCP server for AI assistants](docs/ai-assistants.md) | beside the program in every package |
+| `debugadapter.py` | [debugging in VS Code](docs/debugging.md); the extension starts it | beside the program in every package |
+| `measure.py` | [measuring the RAM of a library](docs/measuring-ram.md) | the `circuitpython-measure-*` packages |
+| `make_port.py` | [a program as a port on a Linux handheld](docs/running.md#a-program-as-a-handhelds-port) | `circuitpython-linux-handheld.zip` |
+| `build-variant.sh` | [a second build to compare with](docs/debugging.md) | a clone only, `ports/desktop/tools/` |
+| `survey_learning_guides.py` | [the Learning Guide survey](docs/learning-guide-survey.md) | a clone only, `ports/desktop/tools/` |
+
+The packages are the files of one [release](https://github.com/MakerClassCZ/cp-desktop-lab/releases);
+take them from the same one. In a clone all of them are in `ports/desktop/tools/`
+(`debugadapter.py` in `ports/desktop/python/`), which is the path the chapters' examples from a
+clone use.
 
 ## Not yet
 

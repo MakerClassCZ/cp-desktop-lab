@@ -12,7 +12,8 @@ prepare picks N code.py files (default 200, seed 2026), copies each project's Py
 WORK/drives/NNN, and writes WORK/libdrive/code.py importing every library they use, so the
 library installer fetches them all once. run starts each program for SECONDS (default 10) with
 --lib WORK/libdrive/lib, JOBS (environment, default 1) at a time, and sorts what
-happened; report prints the counts. N larger than the repository takes every code.py.
+happened: only "running" and "finished" count as run, a hard fault, an assertion or a start the
+port refused do not; report prints the counts. N larger than the repository takes every code.py.
 SETTINGS=1 gives a project that brings no settings.toml made-up Wi-Fi and Adafruit IO settings, and
 any other name its code reads with getenv (a token, a city id) made up too.
 """
@@ -111,12 +112,25 @@ CPYTHON = {
 }
 
 
-def classify(text, still_running):
+def classify(text, still_running, returncode=None):
+    """RETURNCODE is the program's own exit status, None when the survey had to stop it."""
+    # A hard fault restarts into safe mode, so the process is still there at the end.
+    fault = re.search(r"hard fault[^\r\n]*", text)
+    if fault:
+        return "crashed", fault.group(0)
     tb = text.rfind("Traceback (most recent call last)")
     if tb < 0:
         if "Code done running" in text:
             return "finished", ""
-        return ("running" if still_running else "finished"), ""
+        if still_running:
+            return "running", ""
+        last = ([l.strip() for l in text.splitlines() if l.strip()] or [""])[-1]
+        # Refused before the program: a board file that does not fit, a missing drive.
+        if not re.search(r"\.py output:", text):
+            return "not started", last
+        if returncode:
+            return "crashed", "exit %d: %s" % (returncode, last)
+        return "finished", ""
     lines = [l.strip() for l in text[tb:].splitlines() if l.strip()]
     err = next(
         (l for l in lines[1:] if not l.startswith("File ") and not l.startswith("Traceback")),
@@ -181,6 +195,23 @@ def board_names(path):
     return names
 
 
+def stands_alone(path):
+    """Whether a board file's [pins] name only the virtual board's pins or its own names: not one
+    that adds to another board's file (airlift_featherwing.toml, an ESP_CS on the Feather's D13)."""
+    names = set(BASE_NAMES)
+    pins = False
+    for line in open(path, encoding="utf-8"):
+        section = re.match(r"\s*\[(\w+)\]", line)
+        if section:
+            pins = section.group(1) == "pins"
+        m = re.match(r'\s*"?([A-Za-z_][A-Za-z0-9_]*)"?\s*=\s*"([A-Za-z_][A-Za-z0-9_]*)"\s*$', line)
+        if pins and m:
+            if m.group(2) not in names and not re.match(r"GPIO\d+$", m.group(2)):
+                return False
+            names.add(m.group(1))
+    return True
+
+
 # The board file a program is written for: its library or its project's path first, then the board
 # file that has the most of the board names it uses, when that is not the first guess.
 def board_for(work, entry, board_dir=None):
@@ -199,7 +230,7 @@ def board_for(work, entry, board_dir=None):
     files = {
         f[:-5]: board_names(os.path.join(board_dir, f))
         for f in os.listdir(board_dir)
-        if f.endswith(".toml")
+        if f.endswith(".toml") and stands_alone(os.path.join(board_dir, f))
     }
     has = lambda b: len(used & files.get(b, set()))
     best = max(sorted(files), key=has)
@@ -351,11 +382,19 @@ def run(work, binary, seconds=10.0, board="virtual", board_file=None):
                 if "Code done running" in text:
                     break
                 time.sleep(0.2)
-            still = p.poll() is None and "Code done running" not in _read(log_path)
+            returncode = p.poll()
+            still = returncode is None and "Code done running" not in _read(log_path)
+            if returncode is None and sys.platform == "win32":
+                # A reset nests a child process: the tree by PID.
+                subprocess.run(
+                    ["taskkill", "/PID", str(p.pid), "/T", "/F"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
             p.kill()
             p.wait()
         text = _read(log_path)
-        kind, detail = classify(text, still)
+        kind, detail = classify(text, still, returncode)
         print("%03d %-17s %-40s %s" % (entry["n"], kind, detail[:40], entry["guide"]), flush=True)
         return dict(entry, kind=kind, detail=detail, board=chosen)
 
@@ -443,6 +482,8 @@ def report(work):
             % (ran, others, 100 * ran / max(others, 1))
         )
         for kind in (
+            "crashed",
+            "not started",
             "missing module",
             "missing attribute",
             "needs hardware",
