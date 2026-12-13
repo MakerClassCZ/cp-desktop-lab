@@ -25,6 +25,21 @@ takes the aarch64 one. Unpack it and start the program from a terminal:
 ./circuitpython --board ft232h        # real pins through an FT232H
 ```
 
+### Try a sensor without a board
+
+The package has the BME280 Learning Guide's example with its libraries. From the unpacked folder:
+
+```
+./circuitpython --drive examples/bme280/CIRCUITPY
+```
+
+The terminal prints `Temperature: 22.0 C` every two seconds. Two windows open: the display, and
+**CircuitPython board** with the sensor's sliders. Drag the temperature slider and the reading
+follows. The program is the one you would put on a board with a real BME280.
+
+Closing the display's window quits. Add `--code graph.py` to the command for the same sensor as
+a graph on the display.
+
 `./CIRCUITPY` is created on the first start. On Linux, SDL2 must be installed (`libsdl2-2.0-0`
 on Debian and Ubuntu). If macOS refuses to open the program (packages from before it was
 signed), run `xattr -dr com.apple.quarantine circuitpython-macos-arm64` once.
