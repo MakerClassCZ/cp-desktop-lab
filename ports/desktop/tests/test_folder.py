@@ -106,9 +106,21 @@ check("boot_out.txt written", "Board ID:virtual" in open(os.path.join(D, "boot_o
 r.stop()
 os.remove(os.path.join(D, "boot.py"))
 
+
 # 6: settings.toml + web workflow through supervisor_vfs on the directory
+def free_port():
+    # A port no other program (a web server on 8080, say) answers on in the lab's place.
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+PORT = free_port()
 open(os.path.join(D, "settings.toml"), "w").write(
-    'CIRCUITPY_WEB_API_PASSWORD = "pw"\nCIRCUITPY_WEB_API_PORT = 8080\nGREETING = "from settings.toml"\n'
+    'CIRCUITPY_WEB_API_PASSWORD = "pw"\nCIRCUITPY_WEB_API_PORT = %d\nGREETING = "from settings.toml"\n'
+    % PORT
 )
 open(os.path.join(D, "code.py"), "w").write(
     'import os, time\nprint("greeting", os.getenv("GREETING"))\nwhile True:\n    time.sleep(1)\n'
@@ -120,7 +132,7 @@ auth = {"Authorization": "Basic " + base64.b64encode(b":pw").decode()}
 
 def req(method, path, data=None, headers=None):
     q = urllib.request.Request(
-        "http://127.0.0.1:8080" + path,
+        "http://127.0.0.1:%d%s" % (PORT, path),
         data=data,
         method=method,
         headers={**auth, **(headers or {})},
@@ -136,6 +148,8 @@ try:
             break
         except OSError:
             time.sleep(0.2)
+    else:
+        raise OSError("nothing answered on port %d" % PORT)
     names = sorted(f["name"] for f in json.loads(body)["files"])
     check("web workflow lists the directory", "code.py" in names and "lib" in names, str(names))
     st, _ = req(
@@ -196,7 +210,7 @@ def lan_address():
 
 def reaches(address):
     try:
-        socket.create_connection((address, 8080), timeout=2).close()
+        socket.create_connection((address, PORT), timeout=2).close()
         return True
     except OSError:
         return False
