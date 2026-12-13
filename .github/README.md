@@ -67,11 +67,12 @@ has the details.
 The virtual board has the parts a project is built from, and the libraries of the bundle drive
 them as the real ones, so an idea can be tried before the hardware is ordered:
 
-- **25 I2C sensor and driver models**: BME280, BMP280, SHT31D, SHT4x, AHT20, SCD40 and SCD41
-  (CO2), MCP9808, LIS3DH, LSM6DS33, LIS3MDL, APDS9960, the DS3231 clock, the LC709203F and
-  MAX17048 fuel gauges, PCA9685 servos, the seesaw encoder and soil sensor, HT16K33 and
-  IS31FL3741 LED drivers, DRV2605 haptics, touch controllers and the Crickit. A driver that looks
-  for one gets it plugged in, and its values are sliders on the board panel.
+- **27 I2C sensor and driver models**: BME280, BMP280, SHT31D, SHT4x, AHT20, SCD40 and SCD41
+  (CO2), MCP9808, LIS3DH, LSM6DS33, LIS3MDL, the ADXL345 and ADXL375 accelerometers, APDS9960,
+  the DS3231 clock, the LC709203F and MAX17048 fuel gauges, PCA9685 servos, the seesaw encoder
+  and soil sensor, HT16K33 and IS31FL3741 LED drivers, DRV2605 haptics, the TSC2007, FT6206 and
+  CST816 touch controllers and the Crickit. A driver that looks for one gets it plugged in, and
+  its values are sliders on the board panel.
 - **Displays**: ST7789, ILI9341, HX8357, GC9A01 and ST7735 TFTs on SPI, SSD1306 OLEDs on I2C,
   e-paper, touchscreens.
 - **Parts on pins**: buttons, switches, potentiometers, LEDs and lamps, NeoPixels, servos, rotary
@@ -135,8 +136,8 @@ Its values are sliders on the board panel, and attributes in the REPL:
 >>> lab.attached["BME280"].temperature = 30
 ```
 
-`examples/bme280` in the package is that example with its libraries. `lab.parts` lists every part
-that can be plugged in; `lab.attach` and `lab.detach` plug them in and out from `code.py` or the
+`examples/bme280` in the package is that example with its libraries. `lab.parts` lists the parts
+a program can plug in; `lab.attach` and `lab.detach` plug them in and out from `code.py` or the
 REPL ([Plugging parts in from Python](../ports/desktop/docs/board-panel.md#plugging-parts-in-from-python)).
 In VS Code the extension steps through the code line by line and shows the variables. A computer
 runs Python much faster than a board and has more memory:
