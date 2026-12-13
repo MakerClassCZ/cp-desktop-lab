@@ -195,6 +195,23 @@ def board_names(path):
     return names
 
 
+def stands_alone(path):
+    """Whether a board file's [pins] name only the virtual board's pins or its own names: not one
+    that adds to another board's file (airlift_featherwing.toml, an ESP_CS on the Feather's D13)."""
+    names = set(BASE_NAMES)
+    pins = False
+    for line in open(path, encoding="utf-8"):
+        section = re.match(r"\s*\[(\w+)\]", line)
+        if section:
+            pins = section.group(1) == "pins"
+        m = re.match(r'\s*"?([A-Za-z_][A-Za-z0-9_]*)"?\s*=\s*"([A-Za-z_][A-Za-z0-9_]*)"\s*$', line)
+        if pins and m:
+            if m.group(2) not in names and not re.match(r"GPIO\d+$", m.group(2)):
+                return False
+            names.add(m.group(1))
+    return True
+
+
 # The board file a program is written for: its library or its project's path first, then the board
 # file that has the most of the board names it uses, when that is not the first guess.
 def board_for(work, entry, board_dir=None):
@@ -213,7 +230,7 @@ def board_for(work, entry, board_dir=None):
     files = {
         f[:-5]: board_names(os.path.join(board_dir, f))
         for f in os.listdir(board_dir)
-        if f.endswith(".toml")
+        if f.endswith(".toml") and stands_alone(os.path.join(board_dir, f))
     }
     has = lambda b: len(used & files.get(b, set()))
     best = max(sorted(files), key=has)
