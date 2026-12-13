@@ -51,7 +51,7 @@ with cpapi.Board.launch("circuitpython", "CIRCUITPY") as b:
 For a program that scans and connects, `cpapi.Air` fills the air with devices:
 `cpapi.devices` has a heart rate sensor, a Nordic UART device and a beacon, and
 `cpapi.Peripheral` makes others (services, characteristics, values, errors). `cpapi.Air(a, b)`
-puts two labs on one air, CLUE to CLUE (by hand: `python tools/cpapi.py air 8765 8766` for two
+puts two labs on one air, CLUE to CLUE (by hand: `python cpapi.py air 8765 8766` for two
 labs started with `--api 8765` and `--api 8766` and the same `CIRCUITPY_API_TOKEN`).
 
 ```python

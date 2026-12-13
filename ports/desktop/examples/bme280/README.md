@@ -9,9 +9,9 @@ shows its temperature, humidity and pressure sliders; moving one changes what th
 The REPL reaches the sensor too: `import lab`, then `lab.attached["BME280"].temperature = 35`.
 
 `graph.py` is the same sensor on the display: the temperature in large digits and the last minute
-as bars, blue to red. Copy it over `code.py` while the program runs and it reloads into the graph:
+as bars, blue to red. `--code` runs it in place of `code.py`, which stays as it is:
 
-    cp examples/bme280/CIRCUITPY/graph.py examples/bme280/CIRCUITPY/code.py
+    ./circuitpython --drive examples/bme280/CIRCUITPY --code graph.py
 
 `lib/` has `adafruit_bme280` and `adafruit_display_text` from the bundle. The same files run on a
 board with a real BME280, or here with one through an FT232H (`--board ft232h`).

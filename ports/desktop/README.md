@@ -58,7 +58,7 @@ so an old link to a section here finds it below.
   - <a id="measuring-the-ram-of-a-library"></a>[Measuring the RAM of a library](docs/measuring-ram.md#measuring-the-ram-of-a-library)
 - **[Building the lab](docs/building.md)**: From source on Linux, macOS and for Windows.
   - <a id="build"></a>[Build](docs/building.md#build)
-- **[What Learning Guide code runs](docs/learning-guide-survey.md)**: A survey of 200 Learning Guide programs.
+- **[What Learning Guide code runs](docs/learning-guide-survey.md)**: A survey of the Learning Guides' `code.py` programs: how many run, and what stops the rest.
 
 ## The scripts around the program
 

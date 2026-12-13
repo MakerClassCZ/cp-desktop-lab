@@ -4,7 +4,8 @@
 
 ## For AI agents: an MCP server
 
-`tools/cp_mcp.py` (standard library only) serves the API to an agent over MCP's stdio transport.
+`cp_mcp.py` (standard library only; beside the program in a package, `tools/cp_mcp.py` in a
+clone) serves the API to an agent over MCP's stdio transport.
 Its tools launch the program on a drive (or attach to one already running), run code in the REPL,
 read and wait for the console, type into it, interrupt and reload, read the state, move the panel,
 return a display as an image and list, read and write the drive's files (a write reloads
@@ -17,12 +18,14 @@ project's `.mcp.json`:
 
 ```json
 {"mcpServers": {"cp-desktop-lab": {"command": "python3",
-  "args": ["ports/desktop/tools/cp_mcp.py", "--program", "ports/desktop/build-linux/circuitpython"]}}}
+  "args": ["path/to/the/package/cp_mcp.py"]}}}
 ```
 
-On Windows `python` and `build-windows/circuitpython.exe`. Without `--program` it takes
-`CIRCUITPY_PROGRAM`, then the build next to `tools/`, then `circuitpython` in the PATH's
-directories (never the working directory). One board at a time; it runs headless unless `launch`
+On Windows the command is `python`. The server launches the program beside it; from a clone
+that is the port's build, and `--program PATH` names another
+(`"args": ["ports/desktop/tools/cp_mcp.py", "--program", "ports/desktop/build-linux/circuitpython"]`).
+Without `--program` it takes `CIRCUITPY_PROGRAM`, then the program beside it, then the build next
+to `tools/`, then `circuitpython` in the PATH's directories (never the working directory). One board at a time; it runs headless unless `launch`
 asks for the window. `stop`, or the server's end, quits a board it launched; one it attached to
 keeps running. Console text comes without escape sequences, at most its last 20000 characters,
 and a call waits at most 60 s. `tests/test_mcp.py` drives it as a host would.

@@ -5,8 +5,11 @@
 ## Run
 
 ```
-build-linux/circuitpython [OPTION]...
+./circuitpython [OPTION]...
 ```
+
+from the folder of an unpacked package; `build-linux/circuitpython` in the port's directory after
+a build ([Building the lab](building.md)).
 
 `--help` lists every option. An option's value follows it (`--board ft232h`) or joins it with `=`
 (`--board=ft232h`); a size takes `K`, `M` or `G` (`--heap 512K`, `--ram 64M`), and without one is
