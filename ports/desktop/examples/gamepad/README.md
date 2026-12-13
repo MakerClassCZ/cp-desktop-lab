@@ -6,7 +6,7 @@ the virtual board the PicoPad's buttons and shows them on the board panel.
 
 From a release package:
 
-    circuitpython --drive examples/gamepad/CIRCUITPY --board-file boards/files/picopad.toml
+    ./circuitpython --drive examples/gamepad/CIRCUITPY --board-file boards/files/picopad.toml
 
 From the port's directory after a build:
 

@@ -5,5 +5,5 @@ holding the button on the board panel lights the LED, and moving the sensor's te
 prints the new value.
 
 ```
-circuitpython --drive examples/parts/CIRCUITPY
+./circuitpython --drive examples/parts/CIRCUITPY
 ```

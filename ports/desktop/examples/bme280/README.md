@@ -4,7 +4,7 @@
 one is plugged in at 0x77 when the library asks for it (the terminal says so) and the board panel
 shows its temperature, humidity and pressure sliders; moving one changes what the program prints.
 
-    circuitpython --drive examples/bme280/CIRCUITPY
+    ./circuitpython --drive examples/bme280/CIRCUITPY
 
 The REPL reaches the sensor too: `import lab`, then `lab.attached["BME280"].temperature = 35`.
 

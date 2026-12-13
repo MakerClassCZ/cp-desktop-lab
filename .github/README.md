@@ -19,7 +19,7 @@ Apple silicon, or Linux on x86_64, aarch64 or i386. A Raspberry Pi with 64-bit R
 takes the aarch64 one. Unpack it and start the program from a terminal:
 
 ```
-circuitpython.exe                     # Windows; ./circuitpython on Linux and macOS
+./circuitpython                       # also in Windows PowerShell; .\circuitpython in cmd.exe
 ./circuitpython --drive path/to/project
 ./circuitpython --board-file boards/files/pybadge.toml   # a PyBadge's pin names, buttons and NeoPixels
 ./circuitpython --board ft232h        # real pins through an FT232H

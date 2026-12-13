@@ -24,9 +24,11 @@ Ubuntu). If macOS refuses to open the program (packages from before it was signe
 Start the program from a terminal in the unpacked folder:
 
 ```
-circuitpython.exe          (Windows)
-./circuitpython            (Linux, macOS)
+./circuitpython
 ```
+
+That is the command on Linux, macOS and in Windows PowerShell; the older Command Prompt
+(`cmd.exe`) takes `.\circuitpython`.
 
 On the first start it makes the folder `CIRCUITPY` in the folder you start it from, with what
 a new board has: `code.py`, `settings.toml` and an empty `lib/`. The terminal is the serial

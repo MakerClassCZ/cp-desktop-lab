@@ -3,27 +3,27 @@ ports/desktop
 
 Run it from a terminal (Windows Terminal, cmd or PowerShell):
 
-    circuitpython.exe                      CIRCUITPY is the folder .\CIRCUITPY, created on first start
-    circuitpython.exe --drive C:\path\to\folder
+    .\circuitpython.exe                    CIRCUITPY is the folder .\CIRCUITPY, created on first start
+    .\circuitpython.exe --drive C:\path\to\folder
 
 A board's names, NeoPixels and parts: boards\files\ holds board files of real boards (pybadge.toml,
 clue.toml, feather.toml, magtag.toml, ...), so code written for one runs with its pin names:
 
-    circuitpython.exe --board-file boards\files\pybadge.toml --drive C:\path\to\project
-    circuitpython.exe --drive examples\panel\CIRCUITPY --board-file examples\panel\board.toml
+    .\circuitpython.exe --board-file boards\files\pybadge.toml --drive C:\path\to\project
+    .\circuitpython.exe --drive examples\panel\CIRCUITPY --board-file examples\panel\board.toml
 
 Parts from Python (import lab): on the virtual board lab.parts lists what can be plugged in, lab.attach
 and lab.detach plug parts in and out from code.py or the REPL, and lab.attached is what is
 on the board (lab.attached["BME280"].temperature = 30); examples\parts shows a button, an LED and a
 sensor:
 
-    circuitpython.exe --drive examples\parts\CIRCUITPY
+    .\circuitpython.exe --drive examples\parts\CIRCUITPY
 
 A MIDI keyboard and CC sliders on the board panel, which usb_midi.ports[0] reads as from a USB
 MIDI keyboard (play it with the mouse or the computer keys Y X C ... and Q W E ...); examples\synth
 is a synthio synth with a filter and an echo on three sliders:
 
-    circuitpython.exe --drive examples\synth\CIRCUITPY --board-file examples\synth\board.toml
+    .\circuitpython.exe --drive examples\synth\CIRCUITPY --board-file examples\synth\board.toml
 
 The manual is in docs/ (README.md lists its pages): docs/getting-started.md first, then the
 board panel and virtual parts, running the lab, real pins, debugging, the MCP server.
@@ -47,7 +47,7 @@ DEBUGGING IN VS CODE
    debugadapter.py must stay beside circuitpython.exe.
 
 REAL PINS WITH AN FT232H
-    circuitpython.exe --board ft232h --drive C:\path\to\project
+    .\circuitpython.exe --board ft232h --drive C:\path\to\project
 gives board.D0-D7, C0-C7, busio.SPI (SCK D0, MOSI D1, MISO D2) and busio.I2C (SCL D0, SDA D1,
 with D1 and D2 tied) through an FT232H breakout on USB; libraries of the bundle run unchanged.
 The chip has to be on the WinUSB driver: in Zadig (zadig.akeo.ie), Options > List All Devices,
@@ -55,7 +55,7 @@ pick "USB Serial Converter" with USB ID 0403 6014, choose WinUSB, Replace Driver
 must stay beside circuitpython.exe (its license is in libusb-LICENSE.txt).
 
 REAL PINS WITH AN MCP2221A
-    circuitpython.exe --board mcp2221 --drive C:\path\to\project
+    .\circuitpython.exe --board mcp2221 --drive C:\path\to\project
 gives board.G0-G3, busio.I2C, analogio and the chip's serial port as board.UART(); no driver
 is needed.
 

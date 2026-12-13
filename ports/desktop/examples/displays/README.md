@@ -6,7 +6,7 @@ through `displayio` with the bundle's own drivers (`adafruit_st7789`,
 the TFT and the OLED on the virtual buses; the board panel shows each as the module would look.
 From a release package:
 
-    circuitpython --drive examples/displays/CIRCUITPY --board-file examples/displays/board.toml
+    ./circuitpython --drive examples/displays/CIRCUITPY --board-file examples/displays/board.toml
 
 From the port's directory after a build:
 
