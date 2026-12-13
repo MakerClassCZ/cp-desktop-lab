@@ -53,6 +53,9 @@ static supervisor_run_reason_t _run_reason;
 static mp_obj_t supervisor_runtime_get_usb_connected(mp_obj_t self) {
     #if CIRCUITPY_USB_DEVICE
     return mp_obj_new_bool(usb_connected());
+    // CIRCUITPY-CHANGE: a port without a USB device stack may answer for itself.
+    #elif defined(CIRCUITPY_PORT_USB_CONNECTED)
+    return mp_obj_new_bool(CIRCUITPY_PORT_USB_CONNECTED);
     #else
     return mp_const_false;
     #endif

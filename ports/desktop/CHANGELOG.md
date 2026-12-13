@@ -42,6 +42,9 @@
 
 ### Fixed
 
+- `adafruit_hid` waited for USB without end (`Keyboard(usb_hid.devices)` never returned):
+  `supervisor.runtime.usb_connected` is `True`, as on a board at a computer.
+
 - Printing a pin that only a board file names (`EPD_SCK` of `feather.toml`, the bus's clock once
   `SCK` names another pin) stopped the program on an assertion; it prints as `board.EPD_SCK`.
 

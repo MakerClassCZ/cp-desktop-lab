@@ -96,6 +96,9 @@
 // A deep sleep starts at once: there is no USB to enumerate before it (main.c waits for that).
 #define CIRCUITPY_WORKFLOW_CONNECTION_SLEEP_DELAY 0
 
+// supervisor.runtime.usb_connected: as a board at a computer, so adafruit_hid stops waiting.
+#define CIRCUITPY_PORT_USB_CONNECTED            (true)
+
 // displayio's area buffer: 512 bytes, 32 KB with --fast-display (fewer, bigger SPI writes).
 #ifndef __ASSEMBLER__
 unsigned desktop_display_area_buffer_size(void);

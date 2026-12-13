@@ -9,7 +9,8 @@ from harness import check, run
 
 # usb_hid: the default devices, found as adafruit_hid finds them, reports traced
 out, trace = run(
-    """import usb_hid
+    """import supervisor, usb_hid
+print("usb", supervisor.runtime.usb_connected)
 kinds = [(d.usage_page, d.usage) for d in usb_hid.devices]
 print("devices", kinds)
 print("same", usb_hid.Device.KEYBOARD in usb_hid.devices, usb_hid.Device.MOUSE is usb_hid.devices[1])
@@ -35,6 +36,7 @@ check(
     "devices [(1, 6), (1, 2), (12, 1)]" in out and "same True True" in out,
     out,
 )
+check("usb_hid: USB reads as connected, which adafruit_hid waits for", "usb True" in out, out)
 check("usb_hid: no report from the host, no boot device", "leds None 0" in out, out)
 check(
     "usb_hid: a report of the wrong length is refused", "short" in out and "hid done" in out, out
