@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
+
+Built on CircuitPython 11.0.0, as 1.1.0. The Pico bridge needs its new firmware (protocol version 4).
 
 ### Added
 
