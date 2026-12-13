@@ -42,6 +42,9 @@
 
 ### Fixed
 
+- Printing a pin that only a board file names (`EPD_SCK` of `feather.toml`, the bus's clock once
+  `SCK` names another pin) stopped the program on an assertion; it prints as `board.EPD_SCK`.
+
 - The GC could corrupt the heap after a buffer grew in place (`bytearray +=`, `list.append`):
   the sweep left its last block marked as used, and a later growth tripped an assertion in
   `gc_realloc` or overlapped another object. The port's own fix for the same bug doubled
