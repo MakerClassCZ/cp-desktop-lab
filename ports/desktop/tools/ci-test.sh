@@ -23,11 +23,17 @@ cp -r "$HERE/tools/pico-bridge" "$WORK/"
 cp "$HERE"/tests/*.pem "$HERE"/tests/*.key "$WORK/"
 cp -r "$HERE/tests/airlift_lib" "$WORK/"
 mkdir "$WORK/board_files" && cp "$HERE"/boards/files/*.toml "$WORK/board_files/"
-# adafruit_ble from its frozen submodule, when fetched, for test_ble's BLERadio() program
-# (git submodule update --init frozen/Adafruit_CircuitPython_BLE); a CIRCUITPY_LIB set wins.
-BLE_LIB="$HERE/../../frozen/Adafruit_CircuitPython_BLE/adafruit_ble"
-if [ -z "$CIRCUITPY_LIB" ] && [ -d "$BLE_LIB" ]; then
-    mkdir "$WORK/lib" && cp -r "$BLE_LIB" "$WORK/lib/"
+# Libraries from their frozen submodules, when fetched: adafruit_ble for test_ble's BLERadio()
+# program, asyncio and adafruit_ticks for the asyncio cases (git submodule update --init
+# frozen/Adafruit_CircuitPython_BLE frozen/Adafruit_CircuitPython_asyncio
+# frozen/Adafruit_CircuitPython_Ticks); a CIRCUITPY_LIB set wins.
+FROZEN="$HERE/../../frozen"
+mkdir "$WORK/lib"
+for lib in Adafruit_CircuitPython_BLE/adafruit_ble Adafruit_CircuitPython_asyncio/asyncio \
+    Adafruit_CircuitPython_Ticks/adafruit_ticks.py; do
+    [ -e "$FROZEN/$lib" ] && cp -r "$FROZEN/$lib" "$WORK/lib/"
+done
+if [ -z "$CIRCUITPY_LIB" ] && [ -n "$(ls "$WORK/lib")" ]; then
     CIRCUITPY_LIB="$WORK/lib"
     # Windows's Python takes a Windows path.
     command -v cygpath > /dev/null && CIRCUITPY_LIB=$(cygpath -w "$CIRCUITPY_LIB")

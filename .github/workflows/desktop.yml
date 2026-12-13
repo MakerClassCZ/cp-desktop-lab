@@ -95,10 +95,11 @@ jobs:
             dist/*.tar.gz
             dist/*.zip
           if-no-files-found: error
-      - name: The BLE library for the tests
-        # adafruit_ble from its frozen submodule: ci-test.sh gives it to test_ble's BLERadio() program.
+      - name: The libraries for the tests
+        # From their frozen submodules: ci-test.sh gives adafruit_ble to test_ble's BLERadio()
+        # program, asyncio and adafruit_ticks to the asyncio cases.
         if: matrix.target != 'windows'
-        run: git submodule update --init --depth 1 frozen/Adafruit_CircuitPython_BLE
+        run: git submodule update --init --depth 1 frozen/Adafruit_CircuitPython_BLE frozen/Adafruit_CircuitPython_asyncio frozen/Adafruit_CircuitPython_Ticks
       - name: Tests (Linux)
         if: startsWith(matrix.target, 'linux') && matrix.target != 'linux-armhf'
         run: |
@@ -128,8 +129,8 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: windows-X64
-      - name: The BLE library for the tests
-        run: git submodule update --init --depth 1 frozen/Adafruit_CircuitPython_BLE
+      - name: The libraries for the tests
+        run: git submodule update --init --depth 1 frozen/Adafruit_CircuitPython_BLE frozen/Adafruit_CircuitPython_asyncio frozen/Adafruit_CircuitPython_Ticks
       - name: ffmpeg for test_record
         run: choco install ffmpeg -y --no-progress
       - name: Tests

@@ -347,8 +347,10 @@ bool common_hal_busdisplay_busdisplay_refresh(busdisplay_busdisplay_obj_t *self,
         uint64_t waited;
         while ((waited = supervisor_ticks_ms64() - self->last_refresh_call) < remaining_time) {
             RUN_BACKGROUND_TASKS;
-            // A port may wait out the rest in its own way; elsewhere a no-op.
-            MICROPY_INTERNAL_WFE((int)(remaining_time - waited));
+            #ifdef CIRCUITPY_DISPLAY_PACE_WAIT
+            // A port may wait out the rest in its own way.
+            CIRCUITPY_DISPLAY_PACE_WAIT((int)(remaining_time - waited));
+            #endif
         }
     }
     self->first_manual_refresh = false;

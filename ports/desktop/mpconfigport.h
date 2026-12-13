@@ -108,7 +108,9 @@ unsigned desktop_display_area_buffer_size(void);
 
 // select.poll and a display's frame pacing wait here (interrupts.c): a ms at most, or fast time skips.
 void desktop_wfe_ms(int timeout_ms);
+void desktop_pace_wait_ms(int timeout_ms);
 #define MICROPY_INTERNAL_WFE(TIMEOUT_MS) desktop_wfe_ms(TIMEOUT_MS)
+#define CIRCUITPY_DISPLAY_PACE_WAIT(TIMEOUT_MS) desktop_pace_wait_ms(TIMEOUT_MS)
 
 // The board file's names become qstrs in each VM (board_file.c), so Tab in the REPL offers them.
 void board_file_intern_names(void);
