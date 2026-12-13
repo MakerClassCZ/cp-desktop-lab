@@ -6,6 +6,14 @@ Run it from a terminal (Windows Terminal, cmd or PowerShell):
     .\circuitpython.exe                    CIRCUITPY is the folder .\CIRCUITPY, created on first start
     .\circuitpython.exe --drive C:\path\to\folder
 
+A first try, a sensor without the sensor: examples\bme280 is the BME280 Learning Guide's example
+with its libraries, and the virtual board plugs a BME280 in:
+
+    .\circuitpython.exe --drive examples\bme280\CIRCUITPY
+
+The terminal prints "Temperature: 22.0 C" every two seconds. Drag the temperature slider in the
+window "CircuitPython board" and the reading follows. Closing the display's window quits.
+
 A board's names, NeoPixels and parts: boards\files\ holds board files of real boards (pybadge.toml,
 clue.toml, feather.toml, magtag.toml, ...), so code written for one runs with its pin names:
 

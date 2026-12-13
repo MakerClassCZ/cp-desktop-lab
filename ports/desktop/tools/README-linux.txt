@@ -7,16 +7,19 @@ package libsdl2-2.0-0:i386). Run it from a terminal, in this folder:
     ./circuitpython                        CIRCUITPY is the folder ./CIRCUITPY, created on first start
     ./circuitpython --drive ~/path/to/folder
 
+A first try, a sensor without the sensor: examples/bme280 is the BME280 Learning Guide's example
+with its libraries, and the virtual board plugs a BME280 in:
+
+    ./circuitpython --drive examples/bme280/CIRCUITPY
+
+The terminal prints "Temperature: 22.0 C" every two seconds. Drag the temperature slider in the
+window "CircuitPython board" and the reading follows. Closing the display's window quits.
+
 A board's names, NeoPixels and parts: boards/files/ holds board files of real boards (pybadge.toml,
 clue.toml, feather.toml, magtag.toml, ...), so code written for one runs with its pin names:
 
     ./circuitpython --board-file boards/files/pybadge.toml --drive ~/path/to/project
     ./circuitpython --drive examples/panel/CIRCUITPY --board-file examples/panel/board.toml
-
-A sensor without the sensor: examples/bme280 is the BME280 Learning Guide's example with its
-libraries; the virtual board plugs a BME280 in and the board panel shows its values as sliders:
-
-    ./circuitpython --drive examples/bme280/CIRCUITPY
 
 The manual is in docs/ (README.md lists its pages): docs/getting-started.md first, then the
 board panel and virtual parts, running the lab, real pins, debugging, the MCP server.
