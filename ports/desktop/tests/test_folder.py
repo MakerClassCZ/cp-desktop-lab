@@ -246,4 +246,20 @@ open(os.path.join(D, "code.py"), "w").write(
 r = Run(["--drive", "CIRCUITPY"])
 check("reset re-executes on the same directory", r.wait_for("after reset still on"), r.text())
 r.stop()
+
+# 12: folders filled just before the start do not reload (NTFS updates their times on first open)
+F = os.path.join(T, "FRESH")
+shutil.rmtree(F, ignore_errors=True)
+os.makedirs(os.path.join(F, "lib", "pkg"))
+open(os.path.join(F, "lib", "pkg", "__init__.py"), "w").write("X = 1\n")
+open(os.path.join(F, "lib", "helper.py"), "w").write("Y = 2\n")
+open(os.path.join(F, "code.py"), "w").write(
+    "import helper, pkg\nprint('fresh ran', helper.Y, pkg.X)\n"
+)
+r = Run(["--drive", "FRESH"])
+r.wait_for("fresh ran 2 1")
+time.sleep(2)
+check("fresh folders: no reload at the start", "auto-reload" not in r.text(), r.text())
+r.stop()
+shutil.rmtree(F, ignore_errors=True)
 print("DONE")

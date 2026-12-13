@@ -42,6 +42,8 @@
 
 ### Fixed
 
+- Windows: the first run of a drive just unpacked or filled reloaded `code.py` once or twice,
+  as NTFS updates a folder's own times the first time it is opened after files were made in it.
 - The GC could corrupt the heap after a buffer grew in place (`bytearray +=`, `list.append`):
   the sweep left its last block marked as used, and a later growth tripped an assertion in
   `gc_realloc` or overlapped another object. The port's own fix for the same bug doubled

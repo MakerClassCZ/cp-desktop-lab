@@ -21,6 +21,23 @@
 #include "desktop_port.h"
 
 static HANDLE _dir = INVALID_HANDLE_VALUE;
+static wchar_t _root[MAX_PATH];
+static size_t _root_len;
+
+// A change to a folder's own times. NTFS makes one the first time a folder is opened after files
+// were made in it (a first run after unpacking); changes inside a folder come as their own events.
+static bool _folder_modified(const FILE_NOTIFY_INFORMATION *event, size_t len) {
+    if (event->Action != FILE_ACTION_MODIFIED || _root_len == 0 || _root_len + 1 + len >= MAX_PATH) {
+        return false;
+    }
+    wchar_t path[MAX_PATH];
+    memcpy(path, _root, _root_len * sizeof(wchar_t));
+    path[_root_len] = L'\\';
+    memcpy(path + _root_len + 1, event->FileName, len * sizeof(wchar_t));
+    path[_root_len + 1 + len] = 0;
+    DWORD attributes = GetFileAttributesW(path);
+    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
+}
 
 // Any component of the relative path starting with '.'.
 static bool _hidden(const wchar_t *name, size_t len) {
@@ -48,7 +65,8 @@ static void *_watch(void *arg) {
         for (FILE_NOTIFY_INFORMATION *event = (FILE_NOTIFY_INFORMATION *)buf; bytes > 0;) {
             size_t len = event->FileNameLength / sizeof(wchar_t);
             if (!_hidden(event->FileName, len) &&
-                !(len == 12 && _wcsnicmp(event->FileName, L"boot_out.txt", 12) == 0)) {
+                !(len == 12 && _wcsnicmp(event->FileName, L"boot_out.txt", 12) == 0) &&
+                !_folder_modified(event, len)) {
                 changed = true;
             }
             if (event->NextEntryOffset == 0) {
@@ -71,6 +89,15 @@ void desktop_watch_start(const char *root) {
     if (_dir == INVALID_HANDLE_VALUE) {
         fprintf(stderr, "circuitpython: cannot watch %s\r\n", root);
         return;
+    }
+    wchar_t wide[MAX_PATH];
+    DWORD n = 0;
+    if (MultiByteToWideChar(CP_ACP, 0, root, -1, wide, MAX_PATH) > 0) {
+        n = GetFullPathNameW(wide, MAX_PATH, _root, NULL);
+    }
+    _root_len = n < MAX_PATH ? n : 0;
+    while (_root_len > 0 && (_root[_root_len - 1] == L'\\' || _root[_root_len - 1] == L'/')) {
+        _root_len--;
     }
     desktop_watch_thread(_watch, NULL);
 }
