@@ -1,13 +1,15 @@
-"""A CIRCUITPY drive as a PortMaster port, for Linux handhelds (Miyoo, Anbernic, ...).
+"""A CIRCUITPY drive as a PortMaster port, for Linux handhelds (Miyoo Flip, Anbernic RG28XX, ...).
 
-    python3 make_port.py examples/picogame/CIRCUITPY --title "CP Ship" --binary circuitpython-aarch64
+    python3 make_port.py path/to/CIRCUITPY --title "CP Ship" --program path/to/circuitpython
 
-Writes NAME.zip: "TITLE.sh" and NAME/ with the lab's program for the handheld (--binary: the
-circuitpython program of the circuitpython-linux-aarch64 package), the drive as NAME/CIRCUITPY, a
-board file for the buttons (the PicoPad's by default), port.json, gameinfo.xml, a 640x480
-screenshot and the licence. The screenshot comes from --screenshot PNG, or from running the drive
-headless in this computer's lab (--program) for --wait seconds. Copy the zip to PortMaster's
-autoinstall folder, or unpack it in the ports folder. Standard library only.
+Writes NAME.zip: "TITLE.sh" and NAME/ with the lab's program for the handheld, the drive as
+NAME/CIRCUITPY, a board file for the buttons (they get a PicoPad's names by default), port.json,
+gameinfo.xml, a 640x480 screenshot and the licence. The handheld's program and the board files
+are the ones beside this script in the circuitpython-linux-handheld package (--binary, the
+circuitpython program of the circuitpython-linux-aarch64 package, from a clone). The screenshot
+comes from --screenshot PNG, or from running the drive headless in this computer's lab
+(--program) for --wait seconds. Copy the zip to PortMaster's autoinstall folder, or unpack it in
+the ports folder. Standard library only.
 """
 
 import argparse
@@ -27,6 +29,16 @@ sys.path.insert(0, HERE)
 import cpapi  # noqa: E402
 
 SHOT_W, SHOT_H = 640, 480
+
+
+def beside(*names):
+    """A file of the handheld package (beside this script), else of a clone; None when neither."""
+    for where in (HERE, os.path.join(HERE, "..")):
+        path = os.path.join(where, *names)
+        if os.path.isfile(path):
+            return path
+    return None
+
 
 # The launcher, after PortMaster's script template. The program reads the controller through SDL
 # itself, so there is no gptokeyb; SELECT+START quits.
@@ -158,17 +170,23 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("drive", help="the CIRCUITPY folder: code.py, lib/, settings.toml ...")
     ap.add_argument("--title", required=True, help='the name in the ports list ("CP Ship")')
-    ap.add_argument("--binary", required=True, help="the lab's program for the handheld (aarch64)")
+    ap.add_argument(
+        "--binary",
+        default=beside("circuitpython.aarch64"),
+        help="the lab's program for the handheld (default: circuitpython.aarch64 beside this script)",
+    )
     ap.add_argument("--name", help="the port's folder, lowercase (default: the title squashed)")
     ap.add_argument("--desc", default="A CircuitPython program.", help="one or two sentences")
     ap.add_argument("--genre", action="append", help="PortMaster genre, more than once (arcade)")
     ap.add_argument("--porter", default="", help="who made the port")
     ap.add_argument(
-        "--board-file", default=os.path.join(HERE, "..", "boards", "files", "picopad.toml")
+        "--board-file",
+        default=beside("boards", "files", "picopad.toml"),
+        help="the board file that names the buttons (default: a PicoPad's names, board.SW_UP ...)",
     )
     ap.add_argument(
         "--sticks",
-        default=os.path.join(HERE, "..", "boards", "files", "sticks.toml"),
+        default=beside("boards", "files", "sticks.toml"),
         help='the board file for the sticks and triggers, "" for none',
     )
     ap.add_argument("--screenshot", help="a PNG for the ports list (640x480), else one is taken")
@@ -197,8 +215,16 @@ def main():
     for item in a.license:
         if "=" not in item or not os.path.isfile(item.partition("=")[2]):
             ap.error("--license %s: NAME=FILE with an existing FILE" % item)
-    if not os.path.isfile(a.binary):
-        ap.error("--binary %s: no such file" % a.binary)
+    if not a.binary:
+        ap.error(
+            "--binary: the circuitpython program of the circuitpython-linux-aarch64 package "
+            "(the circuitpython-linux-handheld package has it beside this script)"
+        )
+    for option, path in (("--binary", a.binary), ("--board-file", a.board_file)):
+        if not path or not os.path.isfile(path):
+            ap.error("%s %s: no such file" % (option, path))
+    if a.sticks is None:
+        a.sticks = ""
 
     if a.screenshot:
         shot = open(a.screenshot, "rb").read()

@@ -2,7 +2,9 @@
 # Build the port from a fresh clone and pack it for users, as the GitHub workflow does.
 # Usage: ports/desktop/tools/ci-build.sh TARGET OUT_DIR
 # linux: OUT_DIR/circuitpython-linux-ARCH.tar.gz (needs gcc, libsdl2-dev and the Python
-# packages of requirements-dev.txt); linux-i386: the 32-bit program, circuitpython-linux-i386.tar.gz
+# packages of requirements-dev.txt), and on aarch64 also OUT_DIR/circuitpython-linux-handheld.zip,
+# make_port.py with that program for a Linux handheld (HANDHELD=1 packs it on another machine, to
+# try the packaging); linux-i386: the 32-bit program, circuitpython-linux-i386.tar.gz
 # (needs gcc-multilib and libsdl2-dev:i386, found through PKG_CONFIG_LIBDIR); linux-armhf: the
 # measuring programs for a 32-bit ARM Linux, circuitpython-measure-linux-armhf.tar.gz (needs
 # gcc-arm-linux-gnueabihf and libsdl2-dev:armhf, found through PKG_CONFIG_LIBDIR); windows:
@@ -63,11 +65,27 @@ measure_files() {
     cp "$HERE/tools/README-measure.txt" "$OUT/$1/README.txt"
 }
 
+# make_port.py with what it needs beside it, the stripped program PROGRAM for a handheld included.
+handheld() {
+    H=circuitpython-linux-handheld
+    rm -rf "${OUT:?}/$H" "$OUT/$H.zip" && mkdir -p "$OUT/$H/boards/files"
+    cp "$1" "$OUT/$H/circuitpython.aarch64"
+    cp "$HERE/tools/make_port.py" "$HERE/tools/cpapi.py" "$OUT/$H/"
+    cp "$HERE/boards/files/picopad.toml" "$HERE/boards/files/sticks.toml" "$OUT/$H/boards/files/"
+    cp "$HERE/tools/README-handheld.txt" "$OUT/$H/README.txt"
+    (cd "$OUT" && python3 -m zipfile -c $H.zip $H)
+    ls -la "$OUT/$H.zip"
+}
+
 case "$1" in
 linux)
     sh "$HERE/tools/bootstrap.sh" --submodules
     make -C "$HERE" -j"$JOBS" BUILD=build-linux
     pack_both "circuitpython-linux-$(uname -m)" build-linux strip "$HERE/tools/README-linux.txt"
+    # Both Linux jobs' packages meet in one release: the handheld's comes from the aarch64 one.
+    if [ "$(uname -m)" = aarch64 ] || [ -n "$HANDHELD" ]; then
+        handheld "$OUT/circuitpython-linux-$(uname -m)/circuitpython"
+    fi
     ;;
 linux-i386)
     sh "$HERE/tools/bootstrap.sh" --submodules

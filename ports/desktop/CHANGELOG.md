@@ -12,6 +12,10 @@
 - `tools/make_port.py` makes a CIRCUITPY drive a PortMaster port for Linux handhelds, with its
   screenshot taken in the lab ([A program as a handheld's port](docs/running.md#a-program-as-a-handhelds-port)).
 
+- `circuitpython-linux-handheld.zip`, a package of its own for `make_port.py`, with the lab's
+  program for a Linux handheld and the board files beside it, so `--binary` is no longer needed
+  ([A program as a handheld's port](docs/running.md#a-program-as-a-handhelds-port)).
+
 - `picogame3d` (`mode7`, `road`, `road_edges`, `raycast`, `project`), as the boards with room for it
   have, so picogame's 3D games run in the lab.
 
