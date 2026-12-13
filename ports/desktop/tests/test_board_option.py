@@ -101,7 +101,7 @@ check(
 )
 
 # --board gpiochip where a GPIO chip is (a Pi): a bus device that is not there says so in the exception
-if os.path.exists("/dev/gpiochip0"):
+if os.access("/dev/gpiochip0", os.R_OK | os.W_OK):
     D = drive("""import board, busio
 for make in (lambda: busio.I2C(board.SCL, board.SDA), lambda: busio.SPI(board.SCK, board.MOSI, board.MISO)):
     try:
@@ -126,7 +126,7 @@ print("buses done")
         boot_out,
     )
 else:
-    print("SKIP no /dev/gpiochip0 for --board gpiochip")
+    print("SKIP no /dev/gpiochip0 this user may open for --board gpiochip")
 
 # What the port did for the user, said on stderr: a drive made where none was, a display setting
 # it dropped, settings.toml's size over the board file's, a later board file moving a name.
