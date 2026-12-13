@@ -16,7 +16,8 @@ PYTHON=${PYTHON:-python3}
 TIMEOUT=$(command -v timeout || command -v gtimeout)
 export PYTHONIOENCODING=utf-8      # the console text has emoji; Windows would write cp1252
 WORK=$(mktemp -d)
-cp "$HERE"/tests/*.py "$HERE/tools/cpapi.py" "$HERE/tools/cp_mcp.py" "$WORK/"
+cp "$HERE"/tests/*.py "$HERE/tools/cpapi.py" "$HERE/tools/cp_mcp.py" \
+    "$HERE/tools/survey_learning_guides.py" "$WORK/"
 # the Pico bridge's protocol, for test_pico and test_pico_frame
 cp -r "$HERE/tools/pico-bridge" "$WORK/"
 # test_airlift's certificates and the libraries its programs import

@@ -92,7 +92,8 @@ Each script takes the program and works in its own directory, so run them from a
   `[board] mdns` sending nothing, the boards' errors, the web workflow's `_circuitpython._tcp`.
 
 `tools/survey_learning_guides.py` is not a test: it runs Learning Guide programs and counts how
-many work on the port.
+many work on the port. `test_survey.py` checks what it counts: a loop and an end run, an
+exception, a hard fault, an abort and a refused start do not.
 
 The scripts were written on Linux; on Windows they run with Python for Windows against the
 `.exe`, minus the Linux-only memory-map checks. A reset on

@@ -12,7 +12,8 @@ prepare picks N code.py files (default 200, seed 2026), copies each project's Py
 WORK/drives/NNN, and writes WORK/libdrive/code.py importing every library they use, so the
 library installer fetches them all once. run starts each program for SECONDS (default 10) with
 --lib WORK/libdrive/lib, JOBS (environment, default 1) at a time, and sorts what
-happened; report prints the counts. N larger than the repository takes every code.py.
+happened: only "running" and "finished" count as run, a hard fault, an assertion or a start the
+port refused do not; report prints the counts. N larger than the repository takes every code.py.
 SETTINGS=1 gives a project that brings no settings.toml made-up Wi-Fi and Adafruit IO settings, and
 any other name its code reads with getenv (a token, a city id) made up too.
 """
@@ -111,12 +112,25 @@ CPYTHON = {
 }
 
 
-def classify(text, still_running):
+def classify(text, still_running, returncode=None):
+    """RETURNCODE is the program's own exit status, None when the survey had to stop it."""
+    # A hard fault restarts into safe mode, so the process is still there at the end.
+    fault = re.search(r"hard fault[^\r\n]*", text)
+    if fault:
+        return "crashed", fault.group(0)
     tb = text.rfind("Traceback (most recent call last)")
     if tb < 0:
         if "Code done running" in text:
             return "finished", ""
-        return ("running" if still_running else "finished"), ""
+        if still_running:
+            return "running", ""
+        last = ([l.strip() for l in text.splitlines() if l.strip()] or [""])[-1]
+        # Refused before the program: a board file that does not fit, a missing drive.
+        if not re.search(r"\.py output:", text):
+            return "not started", last
+        if returncode:
+            return "crashed", "exit %d: %s" % (returncode, last)
+        return "finished", ""
     lines = [l.strip() for l in text[tb:].splitlines() if l.strip()]
     err = next(
         (l for l in lines[1:] if not l.startswith("File ") and not l.startswith("Traceback")),
@@ -351,11 +365,19 @@ def run(work, binary, seconds=10.0, board="virtual", board_file=None):
                 if "Code done running" in text:
                     break
                 time.sleep(0.2)
-            still = p.poll() is None and "Code done running" not in _read(log_path)
+            returncode = p.poll()
+            still = returncode is None and "Code done running" not in _read(log_path)
+            if returncode is None and sys.platform == "win32":
+                # A reset nests a child process: the tree by PID.
+                subprocess.run(
+                    ["taskkill", "/PID", str(p.pid), "/T", "/F"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
             p.kill()
             p.wait()
         text = _read(log_path)
-        kind, detail = classify(text, still)
+        kind, detail = classify(text, still, returncode)
         print("%03d %-17s %-40s %s" % (entry["n"], kind, detail[:40], entry["guide"]), flush=True)
         return dict(entry, kind=kind, detail=detail, board=chosen)
 
@@ -443,6 +465,8 @@ def report(work):
             % (ran, others, 100 * ran / max(others, 1))
         )
         for kind in (
+            "crashed",
+            "not started",
             "missing module",
             "missing attribute",
             "needs hardware",
