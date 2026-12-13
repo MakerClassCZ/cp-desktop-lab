@@ -44,6 +44,12 @@
   `fill()` 130 → 28 ms, `pixel()` 1.15 → 0.1 ms, a full displayio refresh 41 → 25 ms, a photo
   255 → 96 ms ([Real pins with a Pico](docs/real-pins.md#real-pins-with-a-pico---board-pico)).
 
+- The board profiles `measure.py` uses are made again at CircuitPython 11.0.0 (they were made at
+  11.0.0-beta.0), with its new built-in names such as `picogame3d`.
+
+- The VS Code extension downloads the latest 1.x release, not only the one it was made with, and
+  offers a downloaded program its newer release once a day.
+
 ### Fixed
 
 - Windows: the first run of a drive just unpacked or filled reloaded `code.py` once or twice,
@@ -83,6 +89,10 @@
 - `CIRCUITPY_PICO_BRIDGE=PORT` with more than one W bridge plugged in gave `_bleio` the virtual
   controller in place of that bridge's Bluetooth; it now takes the Bluetooth of the bridge on that
   port.
+
+- `asyncio` programs, `select.poll` and display frame pacing kept a CPU core busy while they
+  waited; they now sleep ([#9](https://github.com/MakerClassCZ/cp-desktop-lab/issues/9)).
+
 - A program that loops without sleeping, with no display refreshing on its own, left the window
   without events: Windows called it not responding after 5 s. The window now gets its events
   every 50 ms whatever the program does.
