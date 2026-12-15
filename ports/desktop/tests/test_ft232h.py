@@ -19,7 +19,7 @@ ok, text = run(
     """import board
 print("id", board.board_id)
 print("names", sorted(n for n in dir(board) if n[0] in "DC" and n[1:].isdigit()))
-print("aliases", board.SCK is board.D0 and board.SCL is board.D0 and board.SDA is board.MOSI and board.MISO is board.D2)
+print("aliases", board.SCK is board.D0 and board.SCL is board.D0 and board.SDA is board.MOSI and board.MISO is board.D2 and board.STEMMA_I2C == board.I2C)
 """,
     "aliases ",
 )

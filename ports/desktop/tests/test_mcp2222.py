@@ -22,7 +22,8 @@ ok, text = run(
 check(
     "board_id and pin names",
     "id mcp2222" in text
-    and "names ['G0', 'G1', 'G2', 'G3', 'G4', 'G5', 'MISO', 'MOSI', 'SCK', 'SCL', 'SCLK', 'SDA']"
+    and "names ['G0', 'G1', 'G2', 'G3', 'G4', 'G5', 'MISO', 'MOSI', 'SCK', 'SCL', 'SCLK', 'SDA',"
+    " 'STEMMA_I2C']"
     in text,
     text,
 )

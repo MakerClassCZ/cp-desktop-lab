@@ -32,5 +32,6 @@ mp_map_elem_t mcp2221_board_table[] = {
     { MP_ROM_QSTR(MP_QSTR_DISPLAY), MP_ROM_PTR(&board_display) },
 
     { MP_ROM_QSTR(MP_QSTR_I2C), MP_OBJ_FROM_PTR(&board_i2c_obj) },
+    { MP_ROM_QSTR(MP_QSTR_STEMMA_I2C), MP_OBJ_FROM_PTR(&board_i2c_obj) },
 };
 const size_t mcp2221_board_table_count = MP_ARRAY_SIZE(mcp2221_board_table);

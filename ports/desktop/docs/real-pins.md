@@ -27,8 +27,8 @@ the switch ties `D1` and `D2` together; on a breakout without it, connect the tw
 the switch off there is no error: `scan()` returns an empty list and a driver raises
 `No I2C device at address: 0x68`.
 
-A sensor on the board's STEMMA QT connector is on the same bus: use `board.I2C()`.
-`board.STEMMA_I2C()` exists only on the virtual board, not on the boards with real pins.
+A sensor on the board's STEMMA QT connector is on the same bus: `board.STEMMA_I2C()` is
+`board.I2C()`, here and on the MCP2221A and MCP2222.
 
 The program needs libusb-1.0 and the FT232H on a driver libusb can use:
 
