@@ -104,6 +104,26 @@ for rotation, highlight, want in (
             left = b.after_run()["leaked_pins"]
             check("the display kept after the run keeps its busy pin, no leak", left == [], left)
 
+# The SSD1683 driver gives ram_width in bytes, not pixels.
+SSD1683 = (
+    COMMON
+    + """start = b"\\x12\\x80\\x00\\x14" b"\\x11\\x00\\x01\\x03"
+d = epaperdisplay.EPaperDisplay(bus, start, b"\\x10\\x80\\x01\\x01\\x64", width=400, height=300,
+    ram_width=400 // 8, ram_height=300, busy_pin=board.GPIO10, busy_state=True,
+    write_black_ram_command=0x24, write_color_ram_command=0x26, set_column_window_command=0x44,
+    set_row_window_command=0x45, set_current_column_command=0x4E, set_current_row_command=0x4F,
+    refresh_display_command=0x20, address_little_endian=True, two_byte_sequence_length=True)
+"""
+)
+with launch(SSD1683 + DRAW) as b:
+    b.wait("refreshed", timeout=20)
+    p = b.pixels("EPD")
+    check(
+        "SSD1683, ram_width in bytes: the whole width",
+        quarters(b) == [BLACK, WHITE, WHITE, BLACK] and p.count_colors()[BLACK] == 60000,
+        p.count_colors(),
+    )
+
 STUCK = '[spi]\nEPD = "epaper cs=GPIO8 stuck"\n'
 with launch(SSD1680.replace("ROTATION", "270").replace("HIGHLIGHT", "0") + DRAW, board=STUCK) as b:
     out = b.wait("refreshed", timeout=20)

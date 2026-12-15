@@ -41,6 +41,7 @@ typedef struct {
     // The controller.
     uint8_t *planes[2];
     size_t row_bytes;
+    int columns, rows;          // the RAM's size, at least the panel's
     int plane;                  // the RAM being written: 0 black, 1 colour, -1 none
     uint8_t command;
     uint8_t params[4];
@@ -187,20 +188,23 @@ void epaperdisplay_port_attach(epaperdisplay_epaperdisplay_obj_t *self, const ep
     p->grayscale = args->grayscale && p->depth == 1 && args->highlight_color == 0;
     p->tricolor = args->highlight_color != 0 && p->depth == 1;
     p->highlight = args->highlight_color;
-    p->row_bytes = ((size_t)p->ram_width * p->depth + 7) / 8;
+    bool turned = p->rotation == 90 || p->rotation == 270;
+    // Some drivers (SSD1683) give ram_width in bytes, for addresses of one byte.
+    p->columns = MAX((int)p->ram_width, (turned ? p->height : p->width) + MAX(p->colstart, 0));
+    p->rows = MAX((int)p->ram_height, (turned ? p->width : p->height) + MAX(p->rowstart, 0));
+    p->row_bytes = ((size_t)p->columns * p->depth + 7) / 8;
     for (int i = 0; i < 2; i++) {
         free(p->planes[i]);
         // Blank RAM shows white: light black bits, no colour, the white index.
         uint8_t blank = p->depth == 4 ? 0x11 : i == 0 ? (p->black_inv ? 0x00 : 0xff) : (p->color_inv ? 0xff : 0x00);
-        p->planes[i] = malloc(p->row_bytes * p->ram_height);
+        p->planes[i] = malloc(p->row_bytes * p->rows);
         if (p->planes[i] != NULL) {
-            memset(p->planes[i], blank, p->row_bytes * p->ram_height);
+            memset(p->planes[i], blank, p->row_bytes * p->rows);
         }
     }
     p->plane = -1;
     // Without window commands the data fills the panel row after row, as its resolution setting
     // says: the display's size in the controller's orientation.
-    bool turned = p->rotation == 90 || p->rotation == 270;
     p->wx1 = p->wy1 = 0;
     p->wx2 = (uint16_t)(((turned ? p->height : p->width) * p->depth + 7) / 8 - 1);
     p->wy2 = (uint16_t)((turned ? p->width : p->height) - 1);
@@ -239,7 +243,7 @@ static uint16_t _value(const panel_t *p, const uint8_t *b, bool wide) {
 }
 
 static int _bit(const panel_t *p, int plane, int px, int py) {
-    if (p->planes[plane] == NULL || px < 0 || py < 0 || px >= p->ram_width || py >= p->ram_height) {
+    if (p->planes[plane] == NULL || px < 0 || py < 0 || px >= p->columns || py >= p->rows) {
         return -1;
     }
     uint8_t cell = p->planes[plane][(size_t)py * p->row_bytes + (size_t)(px * p->depth) / 8];
@@ -337,7 +341,7 @@ static void _command(panel_t *p, uint8_t command) {
 
 static void _data(panel_t *p, uint8_t value) {
     if (p->plane >= 0) {
-        if (p->planes[p->plane] != NULL && p->x < p->row_bytes && p->y < p->ram_height) {
+        if (p->planes[p->plane] != NULL && p->x < p->row_bytes && p->y < p->rows) {
             p->planes[p->plane][(size_t)p->y * p->row_bytes + p->x] = value;
         }
         if (++p->x > p->wx2) {
