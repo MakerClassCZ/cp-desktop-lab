@@ -481,6 +481,7 @@ static bool _load(const char *path) {
             if (section == NONE) {
                 fprintf(stderr, "circuitpython: %s: unknown section %s ([pins], [neopixel], [gamepad], [i2c], [spi], [board], [shiftreg], [button], "
                     "[switch], [led], [analog], [pwm], [touch], [speaker], [mic], [encoder], [ir], [midi], [touchscreen] or [ds18b20])\n", where, s);
+                fprintf(stderr, "  a sensor is a line under [i2c]: NAME = \"MODEL [ADDRESS]\", such as MAG = \"lis3mdl\" or MAG = \"lis3mdl 0x1e\"\n");
                 ok = false;
             } else if (section == GAMEPAD) {
                 gamepad_show();
@@ -581,6 +582,9 @@ static bool _load(const char *path) {
             }
             if (!ok) {
                 fprintf(stderr, "circuitpython: %s: %s\n", where, why);
+                if (strncmp(why, "unknown I2C device", 18) == 0) {
+                    fprintf(stderr, "  a line here is NAME = \"MODEL [ADDRESS]\", such as MAG = \"lis3mdl\" or MAG = \"lis3mdl 0x1e\"\n");
+                }
             }
         } else {
             ok = _add_part(where, _kinds[section], key, value);

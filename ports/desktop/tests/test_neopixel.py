@@ -140,6 +140,9 @@ for bad, why in (
         '[i2c]\nX = "bmp999"\n',
         "unknown I2C device bmp999 (lis3dh, bme280, bmp280, mcp9808",  # and the other models
     ),
+    ("[i2c]\nlis3mdl = 0x1C\n", " or ssd1306)"),  # the list of models is whole
+    ("[i2c]\nlis3mdl = 0x1C\n", 'such as MAG = "lis3mdl"'),
+    ('[[parts]]\nkind = "lis3mdl"\n', 'a line under [i2c]: NAME = "MODEL [ADDRESS]"'),
 ):
     status, out = refused(board=bad)
     check(

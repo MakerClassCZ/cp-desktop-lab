@@ -171,7 +171,7 @@ bool i2c_virtual_attach_default(uint8_t address, const char *driver) {
 }
 
 bool i2c_virtual_add(const char *name, const char *spec, const char **why) {
-    static char message[256];
+    static char message[512]; // every model's name fits
     char model_name[16] = "", words[64];
     unsigned address = 0, width = 0, height = 0;
     bool addressed = false;
