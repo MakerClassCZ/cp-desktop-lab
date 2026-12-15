@@ -13,7 +13,8 @@ return a display as an image and list, read and write the drive's files (a write
 `heap` and `claimed` the heap by type and the pins in use, `after_run` the run's result, faults
 fired and leaked pins, `faults` the fault rules and their hits; `launch` takes a board's
 memory limits (`profile`, `heap_kb`, `sockets`). The `ble_` tools are the phone of a BLE
-program, the `ble_device_` tools the devices around a central. For Claude Code, in the
+program, the `ble_device_` tools the devices around a central. At the start the server sends short
+instructions: the order of the steps, libraries, board files and drive paths. For Claude Code, in the
 project's `.mcp.json`:
 
 ```json

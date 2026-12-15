@@ -111,6 +111,10 @@ check(
     res.get("serverInfo") == {"name": "cp-desktop-lab", "version": str(cpapi.API_VERSION)},
     res,
 )
+how = res.get("instructions", "")
+check(
+    "instructions: there, and short enough for Claude Code (4096)", 500 < len(how) < 4096, len(how)
+)
 c.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 r = c.request("ping")
 check(

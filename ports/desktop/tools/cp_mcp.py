@@ -165,6 +165,22 @@ def _schema(properties=None, required=()):
 STRING = {"type": "string"}
 SECONDS = {"type": "number", "description": "seconds, at most %d" % MAX_WAIT}
 
+# Sent at initialize: what agents got wrong without it (board files, libraries, drive paths).
+INSTRUCTIONS = """CP Desktop Lab runs CircuitPython programs on this computer, with virtual parts.
+
+Order: put code.py and lib/ into the folder CIRCUITPY in the project (your own file tools work before launch), launch, console with wait, then display, state or trace to check. Until launch every other tool answers "no board". To change launch options: stop, then launch.
+
+- File tool paths start at the drive: "code.py", not "CIRCUITPY/code.py". write_file runs code.py again by itself.
+- No Adafruit library is included. ImportError: copy the library and what it imports (often adafruit_bus_device and adafruit_register) into CIRCUITPY/lib, from PyPI, GitHub or `circup --path CIRCUITPY install NAME` after the first launch. Use the real library, not a rewrite.
+- A virtual sensor appears by itself when its Adafruit library first talks to it. To name it, or for code without the library, pass a board_file with lines NAME = "MODEL [ADDRESS]":
+  [i2c]
+  MAG = "lis3mdl"
+  then panel "set MAG.x 25" changes the value and state lists the names.
+- A chip with no model (the launch error lists the models): put a small fake I2C object in code.py and give it to the real library, or use cpapi.py beside this server (RegisterModel, Board.attach_model). An unknown chip at 0x68 is answered by a DS3231 clock.
+- The display shows the console once code.py ends: keep the program running to see its picture.
+- faults are failures you inject with panel, not crashes. An exception is in console; after_run tells how the run ended.
+"""
+
 TOOLS = [
     (
         "launch",
@@ -1276,6 +1292,7 @@ class Server:
                     "protocolVersion": self.version,
                     "capabilities": {"tools": {}},
                     "serverInfo": {"name": "cp-desktop-lab", "version": str(cpapi.API_VERSION)},
+                    "instructions": INSTRUCTIONS,
                 },
             )
         if method == "ping":
