@@ -559,6 +559,7 @@ class Board:
 
     @classmethod
     def attach(cls, url, token):
+        """Join a program already started with --api: the url and the token it printed on stderr."""
         return cls(url, token)
 
     def request(self, method, path, body=None, timeout=30, raw=False):
@@ -609,6 +610,7 @@ class Board:
         return data if raw else json.loads(data or b"null")
 
     def info(self):
+        """Version, board, drive, pid and status ("code.py", "REPL", "Done ...")."""
         return self.request("GET", "/api/info")
 
     # ---- the console ----
@@ -734,18 +736,22 @@ class Board:
         return Picture.from_png(self.display(name))
 
     def part(self, name):
+        """One part of state() by its name; KeyError when the board has none."""
         for p in self.state()["parts"]:
             if p["name"] == name:
                 return p
         raise KeyError(name)
 
     def set(self, name, value):
+        """A slider or a sensor's channel: set("ENV.temperature", 24.5). state() has the names."""
         self.panel("set %s %s" % (name, value))
 
     def press(self, name):
+        """A button, switch or touch pad pressed, until release()."""
         self.panel("press " + name)
 
     def release(self, name):
+        """What press() pressed, let go."""
         self.panel("release " + name)
 
     def touch(self, x, y, display="DISPLAY"):
@@ -753,6 +759,7 @@ class Board:
         self.panel("touch %s %d %d" % (display, x, y))
 
     def untouch(self, display="DISPLAY"):
+        """The touch of touch() lifted."""
         self.panel("untouch " + display)
 
     def touch_tap(self, x, y, display="DISPLAY", hold=0.15):
@@ -764,6 +771,7 @@ class Board:
         self.untouch(display)
 
     def turn(self, name, detents):
+        """A rotary encoder turned by detents, negative counter-clockwise."""
         self.panel("turn %s %d" % (name, detents))
 
     def audio_start(self):
@@ -772,6 +780,7 @@ class Board:
         return self.request("POST", "/api/audio/start")
 
     def audio_stop(self):
+        """Stop recording; audio() still returns what was recorded."""
         return self.request("POST", "/api/audio/stop")
 
     def audio(self):
@@ -823,6 +832,7 @@ class Board:
         return self.request("GET", "/api/heap")
 
     def interrupt(self):
+        """Ctrl-C: KeyboardInterrupt in code.py."""
         self.request("POST", "/api/interrupt")
 
     # ---- I2C models in Python ----
@@ -906,9 +916,11 @@ class Board:
                 answer = json.dumps(_model_answer(h.model, t))
 
     def reload(self):
+        """Ctrl-D: code.py from the start, in a fresh VM."""
         self.request("POST", "/api/reload")
 
     def quit(self):
+        """Ask the program to end, without waiting; close() waits too."""
         try:
             self.request("POST", "/api/quit")
         except (ConnectionError, http.client.HTTPException, OSError):

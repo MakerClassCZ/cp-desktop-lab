@@ -108,6 +108,11 @@ with Board.launch("./circuitpython", "examples/parts/CIRCUITPY") as b:
     print(p.diff(lambda x, y: 0xFF0000 if y < 10 else None))  # [(x, y, here, expected), ...]
 ```
 
+`help(cpapi.Board)` lists every method. Those that read the console move on from where the last
+read ended: `wait(text)` and `read()` return what came since, `skip()` drops it, `follow()` also tells
+whether some was lost; `console(since=0)` returns all of it and moves nothing. `exec(code)` runs
+lines in the REPL and returns what they printed, `eval(expr)` the value.
+
 `pixels(name)` is a `Picture`: `width`, `height`, `rgb` (three bytes a pixel, rows from the
 top) and `p[x, y]` as `0xRRGGBB`. `count_colors()` counts the pixels of each colour; `diff()`
 lists the pixels that differ from another `Picture` of the same size, or from a function of
