@@ -87,7 +87,7 @@ also waits for a video), MCP `stop`.
 `skills/cp-desktop-lab` in the package (`ports/desktop/skills` in a clone) is an
 [Agent Skill](https://agentskills.io): what the lab is, where to get it, and a page for each task
 (running a program, virtual parts, a chip model in Python, real pins, checking a library, VS Code,
-`cpapi`). An agent reads the page it needs. Copy the folder to where the agent looks for skills:
+`cpapi`, the packages). An agent reads the page it needs. Copy the folder to where the agent looks for skills:
 `~/.claude/skills/` for Claude Code, or `.claude/skills/` in one project. An agent without
 skills can be given its `SKILL.md` as a file to read first.
 

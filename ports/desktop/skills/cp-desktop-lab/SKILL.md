@@ -18,7 +18,8 @@ firmware, not CircuitPython. Blinka and its variables (`BLINKA_FT232H`) have no 
 3. Neither: download and unpack the package for the system from
    `https://github.com/MakerClassCZ/cp-desktop-lab/releases/latest/download/` +
    `circuitpython-windows-x64.zip`, `circuitpython-linux-x86_64.tar.gz`, `circuitpython-linux-aarch64.tar.gz`
-   or `circuitpython-macos-arm64.tar.gz`. Linux also needs SDL2 (`libsdl2-2.0-0`).
+   or `circuitpython-macos-arm64.tar.gz`. Linux also needs SDL2 (`libsdl2-2.0-0`). The release's other packages
+   (debug, 32-bit, measure, handheld) are for special jobs: [references/packages.md](references/packages.md).
 
 The full documentation is `docs/` in that folder, or
 `https://raw.githubusercontent.com/MakerClassCZ/cp-desktop-lab/desktop/ports/desktop/docs/NAME.md`.
@@ -36,6 +37,7 @@ Also when the user only asks for advice: the causes are often the lab's own, not
 | check a library, or a change to one | [references/library-debugging.md](references/library-debugging.md) |
 | use breakpoints in VS Code; F5 does nothing | [references/vscode.md](references/vscode.md) |
 | drive the program from a script, a test or CI | [references/cpapi.md](references/cpapi.md) |
+| know which download to take, measure a library's RAM, read a hard fault | [references/packages.md](references/packages.md) |
 
 ## The loop
 
