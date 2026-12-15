@@ -43,6 +43,6 @@ A user with a Pico and no adapter needs to buy nothing.
 1. Does the lab start without an error? Then the driver and the permission are fine: do not send the user there.
 2. FT232H: the switch. Pico: SDA and SCL swapped, or other pins than the code's.
 3. `--trace -` shows each probe and its NACK.
-4. Cable, power (3.3 V), the address (a BME280 is 0x76 or 0x77).
+4. Cable, power (3.3 V), the address (many chips have two).
 
 Details, limits and speeds: `docs/real-pins.md`.

@@ -10,8 +10,7 @@ For a chip the lab does not have. The model is a class in the computer's Python;
    - `cpapi.I2CModel`: anything else. With registers of 16 bits the pointer must stay for both bytes, so
      `RegisterModel` would return the wrong second byte.
 3. Each value the user changes is a `cpapi.Channel(name, unit, min, max, start)`; `values[name]` has it at each read.
-   Give it the unit the program prints: set to 250, the program shows 250. Where the library returns raw counts
-   (`VEML7700.light`), the channel is in counts, not in a unit you would have to convert.
+   Give it the unit the program prints, so that a value set is the value shown; where the library returns raw counts, count.
 
 An INA219 (registers of 16 bits, high byte first):
 

@@ -39,6 +39,13 @@ check(
     [n for n in names[1:] if "(%s)" % n not in core],
 )
 
+docs = next(
+    (d for d in (os.path.join(T, "docs"), os.path.join(T, "..", "docs")) if os.path.isdir(d)), ""
+)
+named = set(re.findall(r"`(?:docs/)?([a-z-]+\.md)`", "".join(pages.values())))
+gone = sorted(n for n in named if not os.path.isfile(os.path.join(docs, n)))
+check("every page of the documentation it names is there", len(named) > 8 and not gone, gone)
+
 # ---- options, commands, methods ----
 
 r = subprocess.run([BIN, "--help"], capture_output=True, text=True, encoding="utf-8")
@@ -54,8 +61,8 @@ for name, text in pages.items():
     used = set(re.findall(r"(?<![\w-])--[a-z][a-z-]+", text))
     check(name + ": every option exists", not used - known, sorted(used - known))
 
-table = pages["references/cpapi.md"].split("## What Board can do")[1].split("\n\n")[1]
-methods = set(re.findall(r"`(\w+)(?:\(|`)", table))
+table = pages["references/cpapi.md"].split("| For | Methods")[1].split("\n\n")[0]
+methods = set(re.findall(r"`(\w+)(?:\(|`)", table)) - {"Board", "leaked_pins"}
 lacking = sorted(m for m in methods if not (hasattr(cpapi.Board, m) or hasattr(cpapi.Picture, m)))
 check("cpapi.md: Board has every method named", len(methods) > 25 and not lacking, lacking)
 
@@ -63,11 +70,11 @@ check("cpapi.md: Board has every method named", len(methods) > 25 and not lackin
 
 toml = blocks("virtual-parts.md", "toml")[0]
 out, _ = run(
-    "import board\nprint('names', board.ALARM is board.GPIO5)\n",
+    "import board\nprint('names', board.RELAY is board.GPIO5, board.DISPLAY.width)\n",
     board=toml,
     expect="names",
 )
-check("virtual-parts.md: its board file loads", "names True" in out, out)
+check("virtual-parts.md: its board file loads", "names True 240" in out, out)
 
 scope = {"cpapi": cpapi}
 exec(blocks("sensor-model.md", "python")[0], scope)
@@ -96,29 +103,32 @@ with launch(READ, '[i2c]\nPOWER = "python 0x40"\n') as b:
     b.wait("mV 12000 mA -250.5", 5)
     check("sensor-model.md: the model follows its sliders, below zero too", True)
 
-ALARM = """import board, digitalio, displayio, lab, time, vectorio
+PRESSED = """import board, digitalio, displayio, time, vectorio
+button = digitalio.DigitalInOut(board.BUTTON)
+button.switch_to_input(digitalio.Pull.UP)
 led = digitalio.DigitalInOut(board.LAMP)
 led.switch_to_output(False)
 palette = displayio.Palette(1)
 group = displayio.Group()
 group.append(vectorio.Rectangle(pixel_shader=palette, width=320, height=240))
 board.DISPLAY.root_group = group
-board.DISPLAY.refresh()
 print("ready")
 while True:
-    if lab.attached["ENV"].temperature > 30 and not led.value:
+    if not button.value and not led.value:
         led.value = True
-        palette[0] = 0xFF0000
+        palette[0] = 0x00FF00
         board.DISPLAY.refresh()
-        print("ALARM")
-    time.sleep(0.05)
+        print("pressed")
+    time.sleep(0.02)
 """
 example = blocks("cpapi.md", "python")[0]
 demo = blocks("media.md", "python")[0]
 check("media.md: the example compiles", compile(demo, "media.md", "exec") is not None)
 check("cpapi.md: the example compiles", compile(example, "cpapi.md", "exec") is not None)
-body = example.split("as b:\n")[1].replace('"alarm.png"', "os.devnull")
-board = '[pins]\nLAMP = "GPIO5"\n[led]\nLAMP = "red"\n[i2c]\nENV = "bme280"\n'
-with launch(ALARM, board) as b:
+body = example.split("as b:\n")[1]
+board = (
+    '[pins]\nLAMP = "GPIO5"\nBUTTON = "GPIO4"\n[led]\nLAMP = "red"\n[button]\nBUTTON = "key=Z"\n'
+)
+with launch(PRESSED, board) as b:
     exec("if 1:\n" + body, {"b": b, "os": os})
     check("cpapi.md: the example passes on such a program", True)

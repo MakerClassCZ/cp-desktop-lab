@@ -27,8 +27,9 @@ with Board.launch(program, "CIRCUITPY", board_file="board.toml", record="demo.mp
     b.wait("ready")
     time.sleep(1.5)                          # time for the viewer to look
     open("step1.png", "wb").write(b.display())
-    b.set("ENV.temperature", 35)             # or b.press("BUTTON_A"), b.turn("ENC", 2), b.touch(120, 80)
-    b.wait("ALARM")
+    b.press("BUTTON")                        # or b.set("ROOM.temperature", 30), b.turn("ENC", 2), b.touch(120, 80)
+    time.sleep(0.5)
+    b.release("BUTTON")
     time.sleep(2)
     open("step2.png", "wb").write(b.display())
 ```
