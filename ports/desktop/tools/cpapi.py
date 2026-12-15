@@ -2638,6 +2638,19 @@ class bluefruit:
         return bluefruit._packet(b"!A" + struct.pack("<fff", x, y, z))
 
 
+def _drawn(b, name, still=0.3, limit=2):
+    """The display once it has not changed for still seconds, or after limit (an animation): a
+    program prints before its frame is on the screen."""
+    data = b.display(name)
+    since = start = time.time()
+    while time.time() - since < still and time.time() - start < limit:
+        time.sleep(0.05)
+        now = b.display(name)
+        if now != data:
+            data, since = now, time.time()
+    return data
+
+
 def _until(b, texts, timeout):
     """(the console read on from where b was, the first of texts in it or None) within timeout.
     Read as it comes, so the text before a hard fault's reset is kept; a program that has ended
@@ -2768,7 +2781,7 @@ def run(argv):
             else:
                 print("--- no audio played")
         if status in (0, 3) and (a.png or a.colors):
-            data = b.display(a.display)
+            data = _drawn(b, a.display) if a.wait else b.display(a.display)
             if a.png:
                 open(a.png, "wb").write(data)
                 print("--- display saved:", a.png)

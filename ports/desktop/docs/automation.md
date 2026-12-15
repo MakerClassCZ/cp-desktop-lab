@@ -122,7 +122,8 @@ lists the pixels that differ from another `Picture` of the same size, or from a 
 `python3 cpapi.py run PROGRAM CODE` runs a script once from the command line, with no
 Python of one's own: CODE (a `.py` file as `code.py`, or a directory as the drive) headless until
 `code.py` ends or `--wait TEXT` comes, its console printed without the terminal's escapes.
-`--colors` adds the display's pixels per colour, `--png PATH` saves it, `--runs N` runs `code.py`
+`--colors` adds the display's pixels per colour, `--png PATH` saves it (after `--wait`, once the
+picture has stood still for 0.3 s, at most 2 s later), `--runs N` runs `code.py`
 N times in one process (Ctrl-D between), `--code FILE` runs a file of a drive directory in
 place of `code.py`, `--record FILE` makes a video of the run ([Recording a video](running.md#recording-a-video)), and `--board-file`, `--board`, `--display`, `--fast-time` and `--timeout` are
 as above. The exit status is 0; 1 when it did not end in time

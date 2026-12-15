@@ -33,6 +33,21 @@ while True:
 png = os.path.join(W, "shot.png")
 rc, out = run(RED, "--wait", "drawn", "--colors", "--png", png)
 check("--colors: the pixels per colour", rc == 0 and "0xff0000 76800" in out, (rc, out[-400:]))
+# The text comes before the frame: no refresh() of its own, and a slow second drawing.
+LATE = """import board, displayio, time, vectorio
+palette = displayio.Palette(1)
+palette[0] = 0x0000FF
+group = displayio.Group()
+group.append(vectorio.Rectangle(pixel_shader=palette, width=320, height=240))
+board.DISPLAY.root_group = group
+print("drawn")
+time.sleep(0.2)
+palette[0] = 0x00FF00
+while True:
+    time.sleep(1)
+"""
+rc, out = run(LATE, "--wait", "drawn", "--colors")
+check("--wait, then a still picture", rc == 0 and "0x00ff00 76800" in out, (rc, out[-400:]))
 saved = open(png, "rb").read() if os.path.exists(png) else b""
 p = cpapi.Picture.from_png(saved) if saved else None
 check("--png: the display saved", p is not None and p[5, 5] == 0xFF0000, (rc, len(saved)))
