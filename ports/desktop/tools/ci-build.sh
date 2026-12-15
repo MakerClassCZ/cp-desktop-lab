@@ -34,6 +34,7 @@ pack() {
     mkdir -p "$OUT/$NAME/boards" && cp -R "$HERE/boards/files" "$OUT/$NAME/boards/files"
     cp -R "$HERE/examples" "$OUT/$NAME/examples"
     cp -R "$HERE/docs" "$OUT/$NAME/docs" && rm -rf "$OUT/$NAME/docs/superpowers" "$OUT/$NAME/docs/adr"
+    cp -R "$HERE/skills" "$OUT/$NAME/skills"
     for f in "$@"; do
         case "$f" in
         */README-*.txt) cp "$f" "$OUT/$NAME/README.txt" ;;

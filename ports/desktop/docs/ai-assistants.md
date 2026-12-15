@@ -82,4 +82,13 @@ The three ways to start the program name its options as follows:
 Ending it: `lab.exit()` from the program, `POST /api/quit`, `cpapi`'s `quit()` (or `close()`, which
 also waits for a video), MCP `stop`.
 
+## A skill for agents
+
+`skills/cp-desktop-lab` in the package (`ports/desktop/skills` in a clone) is an
+[Agent Skill](https://agentskills.io): what the lab is, where to get it, and a page for each task
+(running a program, virtual parts, a chip model in Python, real pins, checking a library, VS Code,
+`cpapi`). An agent reads the page it needs. Copy the folder to where the agent looks for skills:
+`~/.claude/skills/` for Claude Code, or `.claude/skills/` in one project. An agent without
+skills can be given its `SKILL.md` as a file to read first.
+
 Next: [Controlling the program](automation.md)

@@ -23,6 +23,8 @@ cp -r "$HERE/tools/pico-bridge" "$WORK/"
 # test_airlift's certificates and the libraries its programs import
 cp "$HERE"/tests/*.pem "$HERE"/tests/*.key "$WORK/"
 cp -r "$HERE/tests/airlift_lib" "$WORK/"
+# the agent skill, for test_skill
+cp -r "$HERE/skills" "$WORK/"
 mkdir "$WORK/board_files" && cp "$HERE"/boards/files/*.toml "$WORK/board_files/"
 # Libraries from their frozen submodules, when fetched: adafruit_ble for test_ble's BLERadio()
 # program, asyncio and adafruit_ticks for the asyncio cases (git submodule update --init
