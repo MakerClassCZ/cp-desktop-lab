@@ -19,15 +19,24 @@ print(sensor.temperature, sensor.pressure, sensor.relative_humidity)
 
 The names are Blinka's: `D0`-`D7` (ADBUS0-7), `C0`-`C7` (ACBUS0-7), `SCK`/`SCL` = `D0`,
 `MOSI`/`SDA` = `D1`, `MISO` = `D2`; `board.SPI()` and `board.I2C()` give the shared buses.
-`supervisor.runtime.display` is still the window. For I2C the chip reads SDA back on `D2`, so `D1` and `D2`
-must be tied together (the switch on Adafruit's board does that). A chip-select for SPI is any
-other pin as a `digitalio` output, as the bundle's drivers expect.
+`supervisor.runtime.display` is still the window. A chip-select for SPI is any other pin as a
+`digitalio` output, as the bundle's drivers expect.
+
+**For I2C, turn on the "I2C Mode" switch on Adafruit's board.** The chip reads SDA back on `D2`, and
+the switch ties `D1` and `D2` together; on a breakout without it, connect the two with a wire. With
+the switch off there is no error: `scan()` returns an empty list and a driver raises
+`No I2C device at address: 0x68`.
+
+A sensor on the board's STEMMA QT connector is on the same bus: use `board.I2C()`.
+`board.STEMMA_I2C()` exists only on the virtual board, not on the boards with real pins.
 
 The program needs libusb-1.0 and the FT232H on a driver libusb can use:
 
 - Linux: `libusb-1.0.so.0` (package `libusb-1.0-0`) and permission to the device, with a udev
   rule such as `SUBSYSTEM=="usb", ATTR{idVendor}=="0403", ATTR{idProduct}=="6014", MODE="0666"`
-  in `/etc/udev/rules.d/99-ft232h.rules`. The `ftdi_sio` serial driver is detached automatically.
+  in `/etc/udev/rules.d/99-ft232h.rules`. Then unplug the FT232H and plug it in again: until then
+  the program still says `cannot open FT232H: Access denied (insufficient permissions)`. The
+  `ftdi_sio` serial driver is detached automatically.
 - Windows: `libusb-1.0.dll` beside `circuitpython.exe` (in the zip), and the FT232H switched
   from FTDI's driver to WinUSB with [Zadig](https://zadig.akeo.ie/): Options → List All Devices,
   pick "USB Serial Converter" with USB ID 0403 6014, choose WinUSB, Replace Driver. The chip stops
@@ -56,9 +65,10 @@ access takes about two milliseconds. `SCL` and `SDA` are bus pins only: `digital
 raises. The chip's settings are changed in SRAM only, so a power cycle restores its defaults.
 
 Linux needs permission to the hidraw device, with a udev rule such as
-`KERNEL=="hidraw*", ATTRS{idVendor}=="04d8", ATTRS{idProduct}=="00dd", MODE="0666"`. Windows and
-macOS need nothing. The chip's UART is a serial port of its own (a COM port, `/dev/ttyACM*`,
-`/dev/cu.usbmodem*`): `busio.UART` on `board.TX`/`board.RX` uses it, found by the chip's USB IDs.
+`KERNEL=="hidraw*", ATTRS{idVendor}=="04d8", ATTRS{idProduct}=="00dd", MODE="0666"`; unplug the
+board and plug it in again after adding it. Windows and macOS need nothing. The chip's UART is a
+serial port of its own (a COM port, `/dev/ttyACM*`, `/dev/cu.usbmodem*`): `busio.UART` on
+`board.TX`/`board.RX` uses it, found by the chip's USB IDs.
 
 ## Real pins with an MCP2222
 
@@ -81,10 +91,11 @@ address alone. Pins are set in the chip's RAM only; a pin given up goes back to 
 start (by default IO3 is a clock output, IO4 a chip select and IO5 an alert input).
 
 Linux needs `libusb-1.0.so.0` and permission to the device, with a udev rule such as
-`SUBSYSTEM=="usb", ATTR{idVendor}=="04d8", ATTR{idProduct}=="0b15", MODE="0666"`; Windows binds
-the vendor interface to WinUSB by itself; macOS needs nothing. The chip's UART is its own serial
-port, as on the MCP2221A. Not yet checked on a chip: written from the datasheet (DS40002695A) and
-Microchip's `pymcp2222`; `tests/test_mcp2222.py` checks it on one.
+`SUBSYSTEM=="usb", ATTR{idVendor}=="04d8", ATTR{idProduct}=="0b15", MODE="0666"` (unplug the board
+and plug it in again after adding it); Windows binds the vendor interface to WinUSB by itself; macOS
+needs nothing. The chip's UART is its own serial port, as on the MCP2221A. Not yet checked on a
+chip: written from the datasheet (DS40002695A) and Microchip's `pymcp2222`;
+`tests/test_mcp2222.py` checks it on one.
 
 ## Real pins on a Raspberry Pi: --board gpiochip
 

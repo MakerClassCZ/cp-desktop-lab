@@ -61,6 +61,17 @@ As on a board, libraries go into `CIRCUITPY/lib`: copy them from the `lib` folde
 library…** does it for you, and **CP Desktop Lab: Install libraries used by code.py** installs
 everything `code.py` imports.
 
+[circup](https://github.com/adafruit/circup) works too, with `--path` before the command. It
+installs the libraries a library needs as well:
+
+```
+circup --path CIRCUITPY install adafruit_mpu6050
+circup --path CIRCUITPY install --auto
+```
+
+The second line installs what `code.py` imports. Start the lab on the drive once before: circup reads
+the CircuitPython version from `boot_out.txt`, which the first start writes.
+
 ## VS Code
 
 The extension starts the program, stops at breakpoints and shows the variables. Install
