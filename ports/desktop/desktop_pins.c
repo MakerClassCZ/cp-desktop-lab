@@ -94,6 +94,12 @@ void desktop_pin_name(uint8_t number, char *out, size_t cap) {
             return;
         }
     }
+    // The pins board.I2C() and board.SPI() hold, which are no GPIO.
+    static const char *const bus[] = {"SCL", "SDA", "SCK", "MOSI", "MISO"};
+    if (number >= DESKTOP_PIN_BUS_SCL && number <= DESKTOP_PIN_BUS_MISO) {
+        snprintf(out, cap, "%s", bus[number - DESKTOP_PIN_BUS_SCL]);
+        return;
+    }
     snprintf(out, cap, "GPIO%u", number);
 }
 
