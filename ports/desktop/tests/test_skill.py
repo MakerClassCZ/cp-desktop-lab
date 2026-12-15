@@ -49,6 +49,7 @@ for command in ("run", "ab", "model", "air"):
     check("cpapi.py %s is there" % command, r.returncode == 0, r.stderr)
     known |= set(re.findall(r"--[a-z][a-z-]+", r.stdout))
 known |= {"--path", "--auto", "--py", "--install-extension"}  # circup's and VS Code's
+known |= {"--submodules", "--init", "--depth"}  # bootstrap.sh's and git's
 for name, text in pages.items():
     used = set(re.findall(r"(?<![\w-])--[a-z][a-z-]+", text))
     check(name + ": every option exists", not used - known, sorted(used - known))
@@ -113,6 +114,8 @@ while True:
     time.sleep(0.05)
 """
 example = blocks("cpapi.md", "python")[0]
+demo = blocks("media.md", "python")[0]
+check("media.md: the example compiles", compile(demo, "media.md", "exec") is not None)
 check("cpapi.md: the example compiles", compile(example, "cpapi.md", "exec") is not None)
 body = example.split("as b:\n")[1].replace('"alarm.png"', "os.devnull")
 board = '[pins]\nLAMP = "GPIO5"\n[led]\nLAMP = "red"\n[i2c]\nENV = "bme280"\n'

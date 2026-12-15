@@ -18,6 +18,19 @@ A playbook changes values during a run without any Python, one line each: `wait 
 `expect "ALARM"`, `sleep 500`. A failed `expect` ends `run` with 4 once `code.py` has ended; for a program with an
 endless loop write the test in Python.
 
+**A picture at an exact moment**, also with `--fast-time`, where the program is long past it before a script can look: a
+playbook's line after a `wait` runs before the program's next statement.
+
+```
+wait "shown 0" 900000
+dump EPD step0.ppm
+wait "shown 150" 900000
+dump EPD step1.ppm
+```
+
+The number is the longest wait in ms of the program's time (10000 without it). `lab.screenshot("x.png")` in a copy of the
+program does the same.
+
 ## A test in Python
 
 ```python
@@ -54,9 +67,12 @@ An uncaught error ends the script with status 1 and `with` ends the program. Mak
 
 `python -c "import cpapi; help(cpapi.Board)"` describes each one.
 
-- Wait for text instead of sleeping. The program draws after it prints, or the other way round: poll `pixels()` or
-  `part()` for a second or two before calling it a failure.
+- Wait for text instead of sleeping. A program prints before its frame is on the display: `cpapi.py run --wait` waits for a
+  still picture by itself, in Python poll `pixels()` or `part()` for a second or two before calling it a failure.
 - Colours pass through RGB565: `0x000040` reads back `0x000042`.
 - The display shows the console until the program's first frame.
+- `claimed()` after a run still lists GPIO32-GPIO36 when the program used `board.I2C()` or `board.SPI()`: those are the virtual
+  board's own bus pins (32 SCL, 33 SDA, 34 SCK, 35 MOSI, 36 MISO), and these buses stay up between runs, as on a board. A leak is in
+  `after_run()["leaked_pins"]`.
 
 Details and the HTTP API under it: `docs/automation.md`.

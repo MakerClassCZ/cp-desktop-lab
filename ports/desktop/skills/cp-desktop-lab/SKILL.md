@@ -1,6 +1,6 @@
 ---
 name: cp-desktop-lab
-description: Runs, tests and debugs CircuitPython programs on a computer with CP Desktop Lab (MakerClassCZ/cp-desktop-lab), a CircuitPython port for Windows, Linux and macOS with virtual sensors, displays and buttons, or with real pins through an FT232H, an MCP2221A or a Raspberry Pi Pico. Use when the user mentions CP Desktop Lab, cp-desktop-lab, cpapi, the cpdesktoplab debugger in VS Code, --board ft232h or --board pico, or wants to run, test, screenshot or debug CircuitPython code without a board.
+description: Runs, tests and debugs CircuitPython programs on a computer with CP Desktop Lab (MakerClassCZ/cp-desktop-lab), a CircuitPython port for Windows, Linux and macOS with virtual sensors, displays and buttons, or with real pins through an FT232H, an MCP2221A or a Raspberry Pi Pico. Use when the user mentions CP Desktop Lab, cp-desktop-lab, cpapi, the cpdesktoplab debugger in VS Code, --board ft232h or --board pico, or wants to run, test or debug CircuitPython code, or make screenshots and videos of it for a guide, without a board.
 ---
 
 # CP Desktop Lab
@@ -35,19 +35,23 @@ Also when the user only asks for advice: the causes are often the lab's own, not
 | use a sensor the lab has no model of | [references/sensor-model.md](references/sensor-model.md) |
 | use real pins or a real sensor; a scan is empty, a device does not open | [references/real-pins.md](references/real-pins.md) |
 | check a library, or a change to one | [references/library-debugging.md](references/library-debugging.md) |
+| test a change in CircuitPython's C code, find whose bug it is, add a board to CircuitPython | [references/core.md](references/core.md) |
 | use breakpoints in VS Code; F5 does nothing | [references/vscode.md](references/vscode.md) |
 | drive the program from a script, a test or CI | [references/cpapi.md](references/cpapi.md) |
+| make screenshots, a video or a GIF, for a guide or an issue | [references/media.md](references/media.md) |
 | know which download to take, measure a library's RAM, read a hard fault | [references/packages.md](references/packages.md) |
 
 ## The loop
 
 1. Put `code.py` and its libraries (`lib/`) in the drive folder. The lab includes no Adafruit library.
 2. Run it without a window and look at the result:
-   `python cpapi.py run PROGRAM DRIVE --wait "TEXT" --png shot.png`.
+   `python cpapi.py run ./circuitpython DRIVE --wait "TEXT" --png shot.png` (the first argument is the lab's program,
+   `circuitpython.exe` on Windows; below and in the references it is PROGRAM).
    Without `--wait` it runs until `code.py` ends; a program with an endless loop needs `--wait`.
 3. Read the console it prints, look at the picture, fix, run again.
 4. For the user: `circuitpython --drive DRIVE` opens the window. It runs until it is closed, so do not
-   leave one behind from a check of your own.
+   leave one behind from a check of your own. End only what you started, by its PID or `close()`: never all `python` or
+   `circuitpython` processes by name, others may be the user's.
 
 ## Options by purpose
 
@@ -63,7 +67,7 @@ Also when the user only asks for advice: the causes are often the lab's own, not
 | have as little memory as a board | `--profile rp2040`, `samd51`, `esp32s3`, `rp2350` (the sockets too) |
 | set the memory by hand | `--heap 200K` limits what the program may use; `--ram` is the whole pool, seldom needed |
 | give `busio.UART` a real port | `--uart COM5` |
-| record the display | `--record run.mp4` (needs ffmpeg) |
+| record the display as a video or a GIF | `--record run.mp4`, `run.gif` (needs ffmpeg) |
 
 `circuitpython --help` describes all of them.
 
@@ -73,4 +77,5 @@ Also when the user only asks for advice: the causes are often the lab's own, not
 - A saved file restarts `code.py` by itself; no reload is needed.
 - The program sees the drive read-only, as on a board plugged into a computer.
 - A virtual sensor appears by itself when its Adafruit library first talks to it, never in a scan.
+- It can do nothing for code it does not contain: another port's `common-hal`, a board's `pins.c`, USB host, a camera. Say no, and what would do.
 - The lab shows what the program does and what goes over the bus, not a real chip's timing or analog behaviour. Say so in the result.

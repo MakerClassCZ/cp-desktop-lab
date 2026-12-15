@@ -12,6 +12,8 @@
 
 `cpapi.py ab A B code.py` compares two builds **of the lab** (a change in CircuitPython's core), not two versions of a library.
 
+- Try the edges, not only the usual values: 0, 1, negative, fractional, the smallest and the largest size, an option left out.
+  A change that looks the same at usual sizes can raise at the edge.
 - A failure that needs a second run: `cpapi.py run ... --runs 5`; it also prints pins left claimed.
 - `MemoryError` on a small board: `--profile rp2040`. Objects take up to twice the room here, so the board has a little more.
 - What to report: the bytes each version sent, and which chip it was (virtual, own model, real). Whether a bit is the right one

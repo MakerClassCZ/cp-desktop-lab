@@ -13,6 +13,7 @@ same one.
 | `pico-bridge-*.uf2` | firmware that lends a Pico's pins to the lab ([real-pins.md](real-pins.md)) |
 | `cp-desktop-lab-*.vsix` | the VS Code extension, where the Marketplace cannot be used ([vscode.md](vscode.md)) |
 
+Not in any package: the sources, and displayio on LVGL ([core.md](core.md)).
 No package for Intel Macs, Windows on ARM and 32-bit ARM Linux: build from source (`docs/building.md`).
 
 ## Memory: three different questions

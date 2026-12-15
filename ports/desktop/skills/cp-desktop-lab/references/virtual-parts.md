@@ -21,6 +21,13 @@ ACCEL = "lis3dh 0x19"
 TFT = "st7789 240x240 cs=GPIO9 dc=GPIO10"
 ```
 
+A pin number above 27 (an ESP32-S3's GPIO48) does not exist here: give the name to a free one, programs use the name. The
+size of `board.DISPLAY` is `display_size = "128x64"` under `[board]`.
+
+E-paper: an `EPaperDisplay` on the virtual SPI bus gets a panel named `EPD` by itself. `EPD = "epaper cs=D9 refresh_ms=1500"` under
+`[spi]` sets how long it is busy, `"epaper cs=D9 stuck"` one that never becomes ready. `state()` counts its `refreshes`. The minutes
+between refreshes pass at once with `--fast-time`.
+
 Every line is `NAME = "VALUE"` under its section. There is no `[[parts]]`, no `kind =` and no `address =`.
 Pass the file with `--board-file`. A wrong line stops the start, and the message lists the models and sections.
 
