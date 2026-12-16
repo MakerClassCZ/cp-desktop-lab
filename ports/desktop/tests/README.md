@@ -27,6 +27,9 @@ Each script takes the program and works in its own directory, so run them from a
 - `test_board_epaper.py`: a board file's `[board] display = "epaper ..."` (board.DISPLAY an
   EPaperDisplay: `Refresh too soon`, `time_to_refresh`, busy, the panel's picture, DISPLAY in
   the API; the window without it; wrong lines).
+- `test_contract.py`: the part of the control API a real board behind a dev agent answers too, through
+  cpapi alone: run it with a URL and `CIRCUITPY_API_TOKEN` in place of the program. cp-devagent has a
+  copy.
 - `test_folder.py`: the directory drive (defaults, auto-reload on host edits, read-only Python
   and `storage.remount`, `os` functions and their errors, imports, `storage.map_file`,
   settings.toml, the web workflow on 127.0.0.1 only and on the network with `--web-host 0.0.0.0`

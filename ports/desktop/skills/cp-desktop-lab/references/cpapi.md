@@ -13,7 +13,11 @@ is no MCP.
 | `cpapi.py air PORT PORT` | puts running programs in one Bluetooth air |
 
 `run` ends with 0; 1 not in time, or the program ended; 2 a hard fault; 3 an exception in `code.py`; 4 a failed `lab.result` or playbook;
-64 wrong arguments.
+64 wrong arguments; 69 nothing at the URL.
+
+PROGRAM can be a URL with the token in `CIRCUITPY_API_TOKEN`: a lab already running, or a real board behind a
+[dev agent](https://github.com/MakerClassCZ/cp-devagent), `http://HOST:8100/boards/ID/`. CODE then replaces the `code.py` on its drive.
+In Python that is `Board.attach(url, token)`; `info()["can"]` says what the other end has (a board: no parts, no trace).
 
 A **playbook** does things during a run without any Python: panel lines, `wait "TEXT"`, `sleep MS`, `expect "TEXT"`,
 `dump DISPLAY shot.ppm`. A line after a `wait` runs before the program's next statement, also with `--fast-time`, where a script would
@@ -46,6 +50,7 @@ An uncaught error ends the script with status 1, and `with` ends the program. Se
 | the REPL | `exec(code)`, `eval(expr)`, with `interrupt=True` while `code.py` runs; `interrupt()`, `reload()` |
 | parts | `state()`, `part(name)`, `set()`, `press()`, `release()`, `turn()`, `touch()`, `untouch()`, `panel(line)` |
 | the display | `display()` a PNG, `pixels()` with `p[x, y]`, `count_colors()`, `diff()` |
+| files on the drive | `write_file(path, data, reload=True)` writes and starts `code.py`; `run_file(source)` also returns what it printed; `read_file()`, `list_files()`, `delete_file()` |
 | the buses | `trace(since=0)["data"]`, `trace_wait(text)`, `attach_model(model)` |
 | after a run | `after_run()` with its `leaked_pins`, `result()`, `claimed()`, `heap()`, `fired()` |
 | sound, Bluetooth | `audio()`: recordings with their frequency, level and gaps; `ble`: the phone's side |

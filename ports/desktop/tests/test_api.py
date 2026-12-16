@@ -4,7 +4,7 @@ The program started with --api 0 through the client (tools/cpapi.py), headless, 
 through the API: no sleeps to wait for the program.
 """
 
-import http.client, os, subprocess, threading, time
+import http.client, os, subprocess, sys, threading, time
 from harness import BIN, HEADLESS, T, board_file, check, cpapi, drive, launch, picture
 
 
@@ -137,6 +137,62 @@ with launch(LOOP) as b:
         r["data"] == "" and 0.5 < time.time() - t < 2,
         (r, time.time() - t),
     )
+
+# The drive's files (test_contract has what a board answers too)
+with launch('print("first")\n') as b:
+    b.wait("Press any key")
+    b.write_file("code.py", "import helper\n")
+    b.write_file("lib/helper.py", 'print("by itself")\n')
+    try:
+        b.wait("by itself", timeout=5)
+        check("a write without reload: code.py starts by itself", True)
+    except TimeoutError as e:
+        check("a write without reload: code.py starts by itself", False, e)
+    b.wait("Press any key")
+    b.write_file("code.py", 'print("one")\n', reload=True)
+    b.write_file("code.py", 'print("two")\n')
+    try:
+        b.wait("two", timeout=5)
+        check("a write right after one with reload is seen too", True)
+    except TimeoutError as e:
+        check("a write right after one with reload is seen too", False, e)
+    auth = {"Authorization": "Bearer " + b.token}
+    check("PUT elsewhere: 405", raw(b, "PUT", "/api/info", auth) == 405)
+    if os.name != "nt":
+        os.symlink("/etc", os.path.join(b.info()["drive"], "out"))
+        try:
+            b.read_file("out/passwd")
+            check("a link out of the drive: 400", False, "read")
+        except cpapi.ApiError as e:
+            check("a link out of the drive: 400", e.status == 400, e)
+        os.remove(os.path.join(b.info()["drive"], "out"))
+    # cpapi.py run with the URL of this program
+    script = os.path.join(T, "run_url.py")
+    open(script, "w").write('print("from a URL")\n1/0\n')
+    r = subprocess.run(
+        [sys.executable, cpapi.__file__, "run", b.url, script],
+        env=dict(os.environ, CIRCUITPY_API_TOKEN=b.token),
+        stdout=subprocess.PIPE,
+        timeout=30,
+    )
+    check(
+        "cpapi.py run URL: its console, an exception's status",
+        r.returncode == 3 and b"from a URL" in r.stdout,
+        (r.returncode, r.stdout),
+    )
+    url = b.url
+r = subprocess.run(
+    [sys.executable, cpapi.__file__, "run", url, script], stdout=subprocess.PIPE, timeout=30
+)
+check("cpapi.py run, nothing at the URL: 69", r.returncode == 69, (r.returncode, r.stdout))
+with cpapi.Board.launch(BIN, os.path.join(T, "api_files.img"), board="virtual") as b:
+    b.wait("Press any key")
+    try:
+        b.list_files()
+        check("a FAT image's files: 409", False, "listed")
+    except cpapi.ApiError as e:
+        check("a FAT image's files: 409", e.status == 409 and "files" not in b.info()["can"], e)
+os.remove(os.path.join(T, "api_files.img"))
 
 # exec through the raw REPL
 with launch(LOOP) as b:

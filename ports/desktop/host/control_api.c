@@ -35,10 +35,12 @@ typedef int sock_t;
 #include "shared-bindings/os/__init__.h"
 
 #include "py/mpconfig.h"
+#include "shared/runtime/interrupt_char.h"
 
 #include "after_run.h"
 #include "fault.h"
 #include "heap_walk.h"
+#include "api_files.h"
 #include "i2c_model.h"
 #include "audio_capture.h"
 #include "api_json.h"
@@ -66,6 +68,8 @@ typedef int sock_t;
 #define RING_SIZE (64 * 1024)
 #define IO_TIMEOUT_MS 10000     // a connection's longest silence while it sends or reads
 #define EXEC_MAX_MS 600000
+#define START_MAX_MS 10000      // the longest wait for the first status
+#define WATCH_QUIET_MS 300      // the drive's watcher hears of a write within this
 #define WAIT_MAX_MS 60000
 
 typedef struct {
@@ -88,16 +92,45 @@ static pthread_cond_t _slot_free = PTHREAD_COND_INITIALIZER;
 static bool _on;
 static api_ring_t _console;
 static uint64_t _console_served;   // the console's end as last sent to a reader; 0: no reader
-// The supervisor's status, from the terminal title it writes: "code.py", "REPL", "Done" ...
+// The supervisor's status, from the terminal title it writes: "code.py", "REPL", "Done" ...; empty,
+// not known, once the title was cleared (supervisor.status_bar.console = False).
 static char _status[64] = "starting";
+// A Ctrl-D the API typed, until "soft reboot" comes: titles before that are the old run's.
+static bool _reload_asked;
 
 // ---- the console's output ----
+
+static bool _is_running(const char *s) {
+    size_t n = strlen(s);
+    return n > 3 && strcmp(s + n - 3, ".py") == 0 && strchr(s, '@') == NULL;
+}
+
+// The VM starts over: what runs is not known before the next title.
+static void _restarting(bool asked) {
+    pthread_mutex_lock(&_lock);
+    // "soft reboot" from a running program is its own print.
+    if (_status[0] != '\0' && (asked || !_is_running(_status))) {
+        strcpy(_status, "starting");
+        _reload_asked = asked;
+    }
+    pthread_mutex_unlock(&_lock);
+}
 
 // The title escape, ESC ] 0 ; ... ESC \, is "🐍<ip> | <BLE:name> | <status> | <version>", or the
 // same with single spaces (adafruit/circuitpython#11717). The ip and BLE fields are optional; the
 // status is the field before the version and may hold spaces ("12@code.py ValueError").
 static void _title(const char *title) {
     static const char snake[] = "\xf0\x9f\x90\x8d";
+    pthread_mutex_lock(&_lock);
+    bool old = _reload_asked && title[0] != '\0';
+    if (title[0] == '\0') {
+        _status[0] = '\0';
+        _reload_asked = false;
+    }
+    pthread_mutex_unlock(&_lock);
+    if (old || title[0] == '\0') {
+        return;
+    }
     const char *a = strncmp(title, snake, 4) == 0 ? title + 4 : title;
     const char *b = strstr(a, " | ");
     if (b != NULL) {
@@ -130,12 +163,17 @@ void control_api_console(const char *text, size_t len) {
     }
     api_ring_write(&_console, text, len);
     // The title may come in pieces; only the VM thread writes the console.
-    static const char start[] = "\x1b]0;";
+    static const char start[] = "\x1b]0;", reboot[] = "soft reboot\r\n";
     static char title[160];
-    static size_t matched, used;
+    static size_t matched, used, rebooting;
     static bool in_title;
     for (size_t i = 0; i < len; i++) {
         char c = text[i];
+        rebooting = c == reboot[rebooting] ? rebooting + 1 : c == reboot[0] ? 1 : 0;
+        if (rebooting == sizeof(reboot) - 1) {
+            rebooting = 0;
+            _restarting(false);
+        }
         if (!in_title) {
             matched = c == start[matched] ? matched + 1 : c == start[0] ? 1 : 0;
             if (matched == sizeof(start) - 1) {
@@ -163,8 +201,31 @@ static void _get_status(char *out, size_t cap) {
 static bool _running(void) {
     char s[64];
     _get_status(s, sizeof(s));
-    size_t n = strlen(s);
-    return n > 3 && strcmp(s + n - 3, ".py") == 0 && strchr(s, '@') == NULL;
+    return _is_running(s);
+}
+
+static void _sleep_5ms(void) {
+    struct timespec t = { 0, 5 * 1000 * 1000 };
+    nanosleep(&t, NULL);
+}
+
+// Before a run's first status a key typed would wait in the input for code.py's end. When it does
+// not come (a long boot.py), the status is not known.
+static void _wait_started(void) {
+    char s[64];
+    for (int i = 0; i < START_MAX_MS / 5; i++) {
+        _get_status(s, sizeof(s));
+        if (strcmp(s, "starting") != 0) {
+            return;
+        }
+        _sleep_5ms();
+    }
+    pthread_mutex_lock(&_lock);
+    if (strcmp(_status, "starting") == 0) {
+        _status[0] = '\0';
+        _reload_asked = false;
+    }
+    pthread_mutex_unlock(&_lock);
 }
 
 // Where a reset leaves the port for the process it starts (supervisor/port.c, reset_cpu()).
@@ -256,8 +317,17 @@ static const char *_u64(char out[24], uint64_t v) {
     return p;
 }
 
+// The panel's parts are on the virtual board.
+static bool _has_panel(void) {
+    #if CIRCUITPY_SDL
+    return strcmp(desktop_options.board_name, "virtual") == 0;
+    #else
+    return false;
+    #endif
+}
+
 void control_api_info_json(api_buf_t *b) {
-    api_buf_printf(b, "{\"api_version\": %d, \"version\": ", CONTROL_API_VERSION);
+    api_buf_printf(b, "{\"api_version\": %d, \"target\": \"lab\", \"version\": ", CONTROL_API_VERSION);
     api_buf_json_string(b, MICROPY_GIT_TAG, strlen(MICROPY_GIT_TAG));
     api_buf_printf(b, ", \"machine\": \"%s\", \"board\": ", MICROPY_HW_MCU_NAME);
     api_buf_json_string(b, desktop_options.board_name, strlen(desktop_options.board_name));
@@ -276,15 +346,20 @@ void control_api_info_json(api_buf_t *b) {
     api_buf_printf(b, ", \"heap_limit\": %lu, \"sockets\": %lu", (unsigned long)desktop_options.heap_limit,
         (unsigned long)desktop_options.sockets);
     api_buf_add(b, ", \"drive\": ", 11);
-    api_buf_json_string(b, desktop_options.drive_path, strlen(desktop_options.drive_path));
+    api_files_json_path(b, desktop_options.drive_path);
     char status[64];
     _get_status(status, sizeof(status));
     char skipped[24];
     api_buf_printf(b, ", \"fast_time\": %s, \"skipped_ms\": %s", desktop_options.fast_time ? "true" : "false",
         _u64(skipped, desktop_skipped_ns() / 1000000));
     api_buf_printf(b, ", \"pid\": %d, \"boot\": \"%s\", \"status\": ", (int)getpid(), _boot);
-    api_buf_json_string(b, status, strlen(status));
-    api_buf_add(b, "}", 1);
+    api_buf_json_string(b, status[0] ? status : NULL, strlen(status));
+    // What this run answers: another target of the same API, a real board, has other parts of it.
+    api_buf_printf(b, ", \"can\": [\"console\", \"exec\", \"interrupt\", \"reload\", \"quit\", \"trace\", "
+        "\"audio\", \"heap\", \"claimed\", \"faults\", \"after-run\", \"i2c\"%s%s%s]}",
+        api_files_available() ? ", \"files\"" : "",
+        strcmp(ble_host_controller(), "off") != 0 ? ", \"ble\"" : "",
+        _has_panel() ? ", \"state\", \"panel\", \"display\"" : "");
 }
 
 static void _info(request_t *r) {
@@ -391,11 +466,58 @@ static void _type(const char *s) {
     desktop_serial_inject((const uint8_t *)s, strlen(s));
 }
 
-// Ctrl-C to a running code.py, until it has stopped at "press any key".
-static void _stop_program(void) {
+// Ctrl-C to a program, until it has stopped: at "press any key", or at the REPL's prompt when a
+// key was waiting in the input. True at the prompt.
+static bool _stop_program(void) {
+    // The title names code.py a moment before Ctrl-C interrupts it; sooner it would be read as a key.
+    for (int i = 0; i < 400 && __atomic_load_n(&mp_interrupt_char, __ATOMIC_RELAXED) != 3 && _running(); i++) {
+        _sleep_5ms();
+    }
     uint64_t from = api_ring_end(&_console);
     _type("\x03");
-    _console_wait(from, "Press any key", 3000);
+    for (int i = 0; i < 300 && !_console_wait(from, "Press any key", 0); i++) {
+        if (_console_wait(from, ">>> ", 10)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// To the REPL's prompt: 200, else the status to answer with and why.
+static int _to_repl(bool interrupt, const char **fail) {
+    char now[64];
+    _wait_started();
+    _get_status(now, sizeof(now));
+    bool unknown = now[0] == '\0';
+    if (unknown) {
+        // Enter tells: the REPL answers it with a prompt, a running program does not.
+        uint64_t from = api_ring_end(&_console);
+        _type("\r");
+        if (_console_wait(from, ">>> ", 1000)) {
+            return 200;
+        }
+    }
+    if (unknown || _running()) {
+        if (!interrupt) {
+            *fail = "program running";
+            return 409;
+        }
+        // The Enter asked with may still be in the input, and go past "press any key" at once.
+        if (_stop_program()) {
+            return 200;
+        }
+    }
+    _get_status(now, sizeof(now));
+    if (strcmp(now, "REPL") != 0) {
+        // "Done" or ended with an error: a key enters the REPL.
+        uint64_t from = api_ring_end(&_console);
+        _type("\r");
+        if (!_console_wait(from, ">>> ", 5000)) {
+            *fail = "the REPL did not start";
+            return 503;
+        }
+    }
+    return 200;
 }
 
 // ---- exec ----
@@ -599,27 +721,10 @@ static void _exec(request_t *r) {
     // One at a time; a client gone away still lets its exec finish and unlock.
     pthread_mutex_lock(&_exec_lock);
     const char *fail = NULL;
-    int status = 200;
     uint64_t from;
-    if (_running()) {
-        if ((int)interrupt == 0) {
-            status = 409;
-            fail = "program running";
-            goto done;
-        }
-        _stop_program();
-    }
-    char now[64];
-    _get_status(now, sizeof(now));
-    if (strcmp(now, "REPL") != 0) {
-        // "Done" or ended with an error: a key enters the REPL.
-        from = api_ring_end(&_console);
-        _type("\r");
-        if (!_console_wait(from, ">>> ", 5000)) {
-            status = 503;
-            fail = "the REPL did not start";
-            goto done;
-        }
+    int status = _to_repl((int)interrupt != 0, &fail);
+    if (status != 200) {
+        goto done;
     }
     api_buf_t line = {0};
     _exec_line(&line, code);
@@ -703,6 +808,7 @@ typedef enum {
     VM_I2C_MODEL,               // in: the registration's lines
     VM_I2C_DETACH,              // in: the device's slot
     VM_CLAIMED,
+    VM_FILES,                   // in: the path on the drive, with op, recursive and data
 } vm_kind_t;
 
 // A request the VM runs: the server thread queues it and waits; whichever of the two is done
@@ -710,6 +816,10 @@ typedef enum {
 typedef struct {
     vm_kind_t kind;
     const char *in;
+    api_files_op_t op;
+    bool recursive;
+    char *data;
+    size_t data_len;
     api_buf_t out;
     int status;
     bool done;
@@ -718,6 +828,7 @@ typedef struct {
 
 #define VM_QUEUE 16
 #define VM_REPLY_MS 2000
+#define VM_FILES_MS 10000
 
 static vm_request_t *_queue[VM_QUEUE];
 static int _queued;
@@ -726,6 +837,7 @@ static pthread_cond_t _vm_done = PTHREAD_COND_INITIALIZER;
 static void _release(vm_request_t *q) {
     if (--q->refs == 0) {
         free((void *)q->in);
+        free(q->data);
         api_buf_free(&q->out);
         free(q);
     }
@@ -896,6 +1008,8 @@ void control_api_vm_task(void) {
             audio_capture_json(&q->out);
         } else if (q->kind == VM_AUDIO_WAV) {
             q->status = audio_capture_wav((size_t)atoi(q->in), &q->out) ? 200 : 404;
+        } else if (q->kind == VM_FILES) {
+            q->status = api_files(q->op, q->in, q->recursive, q->data, q->data_len, &q->out);
         }
         #if CIRCUITPY_SDL
         if (q->kind == VM_STATE) {
@@ -914,43 +1028,64 @@ void control_api_vm_task(void) {
     }
 }
 
-// Runs a request on the VM thread and answers with what it wrote; 503 when the VM does not get to
-// it in time.
-static void _vm_call(request_t *r, vm_kind_t kind, const char *in) {
+static vm_request_t *_vm_new(request_t *r, vm_kind_t kind, const char *in) {
     vm_request_t *q = calloc(1, sizeof(*q));
     char *copy = in ? strdup(in) : NULL;
     if (q == NULL || (in != NULL && copy == NULL)) {
         free(q);
         free(copy);
         _error(r, 503, "out of memory");
-        return;
+        return NULL;
     }
     q->kind = kind;
     q->in = copy;
-    q->refs = 2;
+    q->refs = 1;
+    return q;
+}
+
+static void _vm_release(vm_request_t *q) {
+    pthread_mutex_lock(&_lock);
+    _release(q);
+    pthread_mutex_unlock(&_lock);
+}
+
+// Has the VM thread run q and waits for it. True: its answer is in q, the caller's to release;
+// false: answered with 503 here, q gone.
+static bool _vm_run(request_t *r, vm_request_t *q, int timeout_ms) {
+    const char *fail = NULL;
     struct timespec deadline;
     clock_gettime(CLOCK_REALTIME, &deadline);
-    deadline.tv_sec += VM_REPLY_MS / 1000;
+    deadline.tv_sec += timeout_ms / 1000;
     pthread_mutex_lock(&_lock);
     if (_queued == VM_QUEUE) {
-        pthread_mutex_unlock(&_lock);
-        q->refs = 1;
+        fail = "too many requests waiting for the VM";
+    } else {
+        q->refs++;
+        _queue[_queued] = q;
+        __atomic_store_n(&_queued, _queued + 1, __ATOMIC_RELEASE);
+        desktop_wake_vm();
+        while (!q->done && pthread_cond_timedwait(&_vm_done, &_lock, &deadline) == 0) {
+        }
+        fail = !q->done ? "VM not responding" : q->out.failed ? "out of memory" : NULL;
+    }
+    if (fail != NULL) {
         _release(q);
-        _error(r, 503, "too many requests waiting for the VM");
+    }
+    pthread_mutex_unlock(&_lock);
+    if (fail != NULL) {
+        _error(r, 503, fail);
+    }
+    return fail == NULL;
+}
+
+// Runs a request on the VM thread and answers with what it wrote; 503 when the VM does not get to
+// it in time.
+static void _vm_call(request_t *r, vm_kind_t kind, const char *in) {
+    vm_request_t *q = _vm_new(r, kind, in);
+    if (q == NULL || !_vm_run(r, q, VM_REPLY_MS)) {
         return;
     }
-    _queue[_queued] = q;
-    __atomic_store_n(&_queued, _queued + 1, __ATOMIC_RELEASE);
-    desktop_wake_vm();
-    while (!q->done && pthread_cond_timedwait(&_vm_done, &_lock, &deadline) == 0) {
-    }
-    bool done = q->done;
-    pthread_mutex_unlock(&_lock);
-    if (!done) {
-        _error(r, 503, "VM not responding");
-    } else if (q->out.failed) {
-        _error(r, 503, "out of memory");
-    } else if (kind == VM_DISPLAY && q->status == 404) {
+    if (kind == VM_DISPLAY && q->status == 404) {
         _error(r, 404, "no such display");
     } else if (kind == VM_AUDIO_WAV && q->status == 404) {
         _error(r, 404, "no such recording");
@@ -970,27 +1105,87 @@ static void _vm_call(request_t *r, vm_kind_t kind, const char *in) {
     } else {
         _answer(r, q->status, "application/json", q->out.data ? q->out.data : "{}", q->out.data ? q->out.len : 2);
     }
-    pthread_mutex_lock(&_lock);
-    _release(q);
-    pthread_mutex_unlock(&_lock);
+    _vm_release(q);
 }
 
-// The panel's endpoints exist on the virtual board, where its parts are.
-static bool _panel_board(request_t *r) {
-    #if CIRCUITPY_SDL
-    if (strcmp(desktop_options.board_name, "virtual") == 0) {
-        return true;
+// ---- the drive's files ----
+
+// A write with reload=1: the program stopped first, the file written at the REPL (no auto-reload
+// there), then Ctrl-D, so code.py starts once. next is where its console begins.
+static void _files(request_t *r, api_files_op_t op) {
+    char path[512];
+    if (!_param(r, "path", path, sizeof(path))) {
+        path[0] = '\0';
     }
-    #endif
-    _error(r, 404, "no panel on this board");
-    return false;
+    vm_request_t *q = _vm_new(r, VM_FILES, path);
+    if (q == NULL) {
+        return;
+    }
+    q->op = op;
+    q->recursive = _param_int(r, "recursive", 0) != 0;
+    bool write = op == API_FILES_WRITE, reload = write && _param_int(r, "reload", 0) != 0;
+    if (write) {
+        q->data = r->body;
+        q->data_len = r->body_len;
+        r->body = NULL;
+    }
+    if (reload) {
+        const char *fail = NULL;
+        pthread_mutex_lock(&_exec_lock);
+        int status = _to_repl(true, &fail);
+        if (status != 200) {
+            pthread_mutex_unlock(&_exec_lock);
+            _vm_release(q);
+            _error(r, status, fail);
+            return;
+        }
+        desktop_watch_quiet(WATCH_QUIET_MS + VM_FILES_MS);
+    } else if (op != API_FILES_READ && op != API_FILES_LIST) {
+        desktop_watch_quiet_end();      // the watcher is to hear of this one
+    }
+    uint64_t from = api_ring_end(&_console);
+    bool done = _vm_run(r, q, VM_FILES_MS);
+    if (reload) {
+        desktop_watch_quiet(WATCH_QUIET_MS);
+        from = api_ring_end(&_console);
+        _restarting(true);
+        _type("\x04");             // after a failed write too: the program it stopped runs again
+        pthread_mutex_unlock(&_exec_lock);
+    }
+    if (!done) {
+        return;
+    }
+    if (write && q->status == 200) {
+        char next[24];
+        q->out.len--;               // its closing brace
+        api_buf_printf(&q->out, ", \"next\": %s}", _u64(next, from));
+    }
+    _answer(r, q->status, op == API_FILES_READ && q->status == 200 ? "application/octet-stream" : "application/json",
+        q->out.data ? q->out.data : "", q->out.len);
+    _vm_release(q);
+}
+
+static bool _panel_board(request_t *r) {
+    if (!_has_panel()) {
+        _error(r, 404, "no panel on this board");
+    }
+    return _has_panel();
 }
 
 static void _reload(request_t *r) {
     // A running program takes Ctrl-C first; Ctrl-D then reloads from "press any key".
-    if (_running()) {
+    _wait_started();
+    char now[64];
+    _get_status(now, sizeof(now));
+    if (now[0] == '\0') {
+        const char *fail;
+        pthread_mutex_lock(&_exec_lock);
+        _to_repl(true, &fail);
+        pthread_mutex_unlock(&_exec_lock);
+    } else if (_running()) {
         _stop_program();
     }
+    _restarting(true);
     _type("\x04");
     _ok(r);
 }
@@ -1559,7 +1754,15 @@ static void _ble(request_t *r, bool get, bool post) {
 
 static void _route(request_t *r) {
     bool get = strcmp(r->method, "GET") == 0, post = strcmp(r->method, "POST") == 0;
-    if (strcmp(r->path, "/api/info") == 0 && get) {
+    if (strcmp(r->path, "/api/file") == 0 && !post) {
+        _files(r, get ? API_FILES_READ : strcmp(r->method, "PUT") == 0 ? API_FILES_WRITE : API_FILES_DELETE);
+    } else if (!get && !post) {
+        _error(r, 405, "PUT and DELETE are for /api/file");
+    } else if (strcmp(r->path, "/api/files") == 0 && get) {
+        _files(r, API_FILES_LIST);
+    } else if (strcmp(r->path, "/api/dir") == 0 && post) {
+        _files(r, API_FILES_MKDIR);
+    } else if (strcmp(r->path, "/api/info") == 0 && get) {
         _info(r);
     } else if (strcmp(r->path, "/api/quit") == 0 && post) {
         _quit(r);
@@ -1738,8 +1941,9 @@ static void _serve(sock_t s) {
     if (_header(head, "Content-Length", value, sizeof(value))) {
         length = strtoul(value, NULL, 10);
     }
-    if (strcmp(r.method, "GET") != 0 && strcmp(r.method, "POST") != 0) {
-        _error(&r, 405, "GET and POST only");
+    if (strcmp(r.method, "GET") != 0 && strcmp(r.method, "POST") != 0 && strcmp(r.method, "PUT") != 0
+        && strcmp(r.method, "DELETE") != 0) {
+        _error(&r, 405, "GET, POST, PUT and DELETE only");
     } else if (desktop_options.api_host == NULL && (!_header(head, "Host", value, sizeof(value)) || !_host_ok(value))) {
         // On 127.0.0.1 a page whose name resolves there (DNS rebinding) is refused. Elsewhere
         // (--api-host) clients name the computer as they reach it; the user's token guards it.

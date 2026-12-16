@@ -1,4 +1,5 @@
-"""A client for the CircuitPython program's control API (--api), standard library only.
+"""A client for the CircuitPython program's control API (--api), standard library only. A dev agent
+(MakerClassCZ/cp-devagent) answers the same API for a real board: Board.attach(url, token).
 
 with Board.launch("circuitpython", "CIRCUITPY") as b:
     b.wait("Hello")
@@ -25,6 +26,8 @@ from urllib.parse import urlencode
 API_VERSION = 1
 ANNOUNCE = re.compile(rb"circuitpython: api (http://[^/\s]+/) token ([0-9a-fA-F]+)")
 
+
+END_LINE = re.compile(r"^[ \t]*~~END~~[ \t]*\n", re.M)
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -451,9 +454,13 @@ class Board:
         self.boot = None  # the process they belong to; a reset starts them over
         self.retry = 10  # seconds a refused connection is tried again
         self.recording = False  # --record: ffmpeg finishes the video as the program ends
-        hostport = url.split("//", 1)[1].rstrip("/")
-        self._host, port = hostport.rsplit(":", 1)
-        self._port = int(port)
+        hostport, _, base = url.split("//", 1)[1].partition("/")
+        self._host, _, port = hostport.partition(":")
+        self._port = int(port or 80)
+        base = base.strip("/")
+        self._base = (
+            "/" + base if base else ""
+        )  # one board of several: http://HOST:PORT/boards/ID/
 
     @classmethod
     def launch(
@@ -559,7 +566,9 @@ class Board:
 
     @classmethod
     def attach(cls, url, token):
-        """Join a program already started with --api: the url and the token it printed on stderr."""
+        """Join a program already started with --api: the url and the token it printed on stderr.
+        Or a real board behind a dev agent: http://HOST:PORT/boards/ID/ and the agent's token;
+        info()["can"] lists what it answers."""
         return cls(url, token)
 
     def request(self, method, path, body=None, timeout=30, raw=False):
@@ -576,7 +585,7 @@ class Board:
         while True:
             c = http.client.HTTPConnection(self._host, self._port, timeout=timeout)
             try:
-                c.request(method, path, body=body, headers=headers)
+                c.request(method, self._base + path, body=body, headers=headers)
                 r = c.getresponse()
                 data = r.read()
                 break
@@ -610,7 +619,8 @@ class Board:
         return data if raw else json.loads(data or b"null")
 
     def info(self):
-        """Version, board, drive, pid and status ("code.py", "REPL", "Done ...")."""
+        """Version, board, drive, status ("code.py", "REPL", "Done ..."; None: not known), target ("lab"
+        or "board") and can, the parts of the API this one answers ("files", "display" ...)."""
         return self.request("GET", "/api/info")
 
     # ---- the console ----
@@ -713,6 +723,75 @@ class Board:
         if not r["ok"]:
             raise CircuitPythonError(r["error"], r["output"])
         return r["value"]
+
+    # ---- the drive's files ----
+
+    def _file(self, method, endpoint, body=None, raw=False, **params):
+        q = {k: int(v) if isinstance(v, bool) else v for k, v in params.items() if v}
+        return self.request(
+            method, endpoint + ("?" + urlencode(q) if q else ""), body=body, timeout=300, raw=raw
+        )
+
+    # interrupt: a board with no USB drive has its files through the REPL, so a running code.py
+    # refuses these (ApiError 409) unless it may be stopped. Elsewhere it changes nothing.
+
+    def list_files(self, path="", recursive=False, interrupt=False):
+        """A folder's entries: [{"path": from the drive's root, "dir", "size"}]."""
+        return self._file("GET", "/api/files", path=path, recursive=recursive, interrupt=interrupt)
+
+    def read_file(self, path, interrupt=False):
+        """A file's bytes."""
+        return self._file("GET", "/api/file", raw=True, path=path, interrupt=interrupt)
+
+    def write_file(self, path, data, reload=False, interrupt=False, force=False):
+        """Writes a file (str as UTF-8), making its folders, and checks what is on the drive then.
+        reload: the running program is stopped first and code.py starts, once, with the file in
+        place; the next read of the console begins with that run. Without, code.py starts again by
+        itself when it would on a board. force: a dev agent's refusals (a code.py that would keep the
+        board in its bootloader) do not count."""
+        if isinstance(data, str):
+            data = data.encode()
+        r = self._file(
+            "PUT",
+            "/api/file",
+            body=data,
+            path=path,
+            reload=reload,
+            interrupt=interrupt,
+            force=force,
+        )
+        if reload:
+            self.offset = r["next"]
+        if not r["matches_sent"]:
+            raise OSError("%s: what is on the drive is not what was sent" % path)
+        return r
+
+    def delete_file(self, path, recursive=False, interrupt=False):
+        """Deletes a file or a folder; recursive: a folder with what is in it."""
+        self._file("DELETE", "/api/file", path=path, recursive=recursive, interrupt=interrupt)
+
+    def make_dir(self, path, interrupt=False):
+        """Makes a folder and those above it; one already there is no error."""
+        self._file("POST", "/api/dir", path=path, interrupt=interrupt)
+
+    def run_file(self, data, name="code.py", timeout=10):
+        """Writes data as name, starts code.py and reads its console until it ends, prints the line
+        ~~END~~ (Adafruit's LLM-Recipes convention) or timeout: (output, stopped), stopped being
+        "Code done running.", "~~END~~" or "timeout"."""
+        self.write_file(name, data, reload=True)
+        return self.read_run(timeout)
+
+    def read_run(self, timeout=10):
+        """The console from the last read to the end of a run, as run_file returns it."""
+        out, end = "", time.time() + timeout
+        while True:
+            out += self.follow(timeout=max(0, min(1, end - time.time())))[0]
+            if END_LINE.search(plain(out)):
+                return out, "~~END~~"
+            if "Code done running." in out:
+                return out, "Code done running."
+            if time.time() >= end:
+                return out, "timeout"
 
     # ---- the board panel ----
 
@@ -2638,6 +2717,32 @@ class bluefruit:
         return bluefruit._packet(b"!A" + struct.pack("<fff", x, y, z))
 
 
+def _attached(url, code):
+    """The board at url with code (a file as code.py, or a folder's files) on its drive, started."""
+    b = Board.attach(url, os.environ.get("CIRCUITPY_API_TOKEN", ""))
+    b.retry = 0
+    b.stderr = []
+    files = {"code.py": code}
+    if os.path.isdir(code):
+        files = {}
+        for d, _, names in os.walk(code):
+            for n in names:
+                path = os.path.join(d, n)
+                files[os.path.relpath(path, code).replace(os.sep, "/")] = path
+    start = files.pop("code.py", None)
+    if files:
+        b.run("None", interrupt=True)  # at the REPL no file starts code.py early
+        for name in sorted(files):
+            b.write_file(name, open(files[name], "rb").read(), interrupt=True)
+    if start:
+        b.write_file("code.py", open(start, "rb").read(), reload=True)
+    else:
+        b.skip()
+        b.reload()
+    b.retry = 10
+    return b
+
+
 def _drawn(b, name, still=0.3, limit=2):
     """The display once it has not changed for still seconds, or after limit (an animation): a
     program prints before its frame is on the screen."""
@@ -2671,9 +2776,11 @@ def _until(b, texts, timeout):
 def run(argv):
     """cpapi.py run PROGRAM CODE: CODE (a .py file as code.py, or a directory as the drive) run
     headless until code.py ends or --wait's text comes; its console printed, and the display if
-    asked. Exit status 0; 1 when it did not end in time, or the program ended; 2 after a hard
-    fault; 3 when code.py ended in an exception; 4 when it reported a fail (lab.result); 64 for
-    wrong arguments."""
+    asked. PROGRAM may be a running one's URL, or a real board's behind a dev agent
+    (http://HOST:PORT/boards/ID/), its token in CIRCUITPY_API_TOKEN: CODE is then written to its
+    drive, over what is there. Exit status 0; 1 when it did not end in time, or the program ended; 2
+    after a hard fault; 3 when code.py ended in an exception; 4 when it reported a fail (lab.result);
+    64 for wrong arguments; 69 when nothing answers at the URL."""
     import argparse
     import shutil
     import tempfile
@@ -2708,33 +2815,71 @@ def run(argv):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
 
-    drive = os.path.join(tempfile.mkdtemp(), "CIRCUITPY")
-    if os.path.isdir(a.code):
-        shutil.copytree(a.code, drive)
-    else:
-        os.makedirs(drive)
-        shutil.copy(a.code, os.path.join(drive, "code.py"))
     texts = [a.wait] if a.wait else ["Code done running."]
     texts.append("You are in safe mode")
     status = 0
+    attached = a.program.startswith("http://")
+    drive = None
+    if not os.path.exists(a.code):
+        print("--- no file or folder " + a.code)
+        return 64
+    if attached:
+        for option in (
+            "board_file",
+            "board",
+            "fast_time",
+            "code_file",
+            "playbook",
+            "wav",
+            "record",
+        ):
+            if getattr(a, option):
+                name = "code" if option == "code_file" else option.replace("_", "-")
+                print("--- --%s is for a program started here, not for one at a URL" % name)
+                return 64
+    else:
+        drive = os.path.join(tempfile.mkdtemp(), "CIRCUITPY")
+        if os.path.isdir(a.code):
+            shutil.copytree(a.code, drive)
+        else:
+            os.makedirs(drive)
+            shutil.copy(a.code, os.path.join(drive, "code.py"))
+    can = ["after-run", "display"]
     try:
-        board = Board.launch(
-            a.program,
-            drive,
-            board_file=a.board_file,
-            board=a.board,
-            fast_time=a.fast_time,
-            code_file=a.code_file,
-            audio_capture=bool(a.wav),
-            playbook=a.playbook,
-            record=a.record,
-            record_display=a.display if a.record else None,
+        board = (
+            _attached(a.program, a.code)
+            if attached
+            else Board.launch(
+                a.program,
+                drive,
+                board_file=a.board_file,
+                board=a.board,
+                fast_time=a.fast_time,
+                code_file=a.code_file,
+                audio_capture=bool(a.wav),
+                playbook=a.playbook,
+                record=a.record,
+                record_display=a.display if a.record else None,
+            )
         )
     except RuntimeError as e:
         # Its arguments refused (no ffmpeg for --record, a board file's error): it said why.
         print("--- " + str(e).strip())
         return 64
+    except ApiError as e:
+        print("--- " + str(e))
+        return 1
+    except (OSError, http.client.HTTPException) as e:
+        if not attached:
+            raise
+        print("--- nothing answers at %s: %s" % (a.program, e))
+        return 69
     with board as b:
+        if attached:
+            can = b.info().get("can", [])
+            if (a.png or a.colors) and "display" not in can:
+                print("--- this board has no display to read (--png, --colors)")
+                return 64
         for i in range(a.runs):
             if i:
                 b.reload()
@@ -2754,7 +2899,7 @@ def run(argv):
                 break
             if "Traceback (most recent call last)" in out:
                 status = 3
-            if not a.wait:
+            if not a.wait and "after-run" in can:
                 left = b.after_run()
                 reported = left["result"]
                 if reported:

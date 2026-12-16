@@ -82,6 +82,7 @@ SRC_C += \
 	hardware/usb_host.c \
 	host/after_run.c \
 	host/audio_capture.c \
+	host/api_files.c \
 	host/api_json.c \
 	host/api_ring.c \
 	host/ble_host.c \
@@ -103,6 +104,7 @@ SRC_C += \
 	host/png_write.c \
 	host/record.c \
 	host/strlcpy.c \
+	lib/crypto-algorithms/sha256.c \
 	virtual/airlift.c \
 	virtual/airlift_net.c \
 	virtual/ble_controller.c \

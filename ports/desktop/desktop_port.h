@@ -149,6 +149,10 @@ void desktop_watch_start(const char *root);
 // For each system's watcher (platform/*/watch.c): a host change seen, its thread started.
 void desktop_watch_changed(void);
 void desktop_watch_thread(void *(*main)(void *), void *arg);
+// The control API's own write is not the host's: no change counts for ms from now on; and a wait
+// until they count again.
+void desktop_watch_quiet(int ms);
+void desktop_watch_quiet_end(void);
 
 // Bytes of the port heap in use: what is allocated outside the VM's heap (supervisor/port.c).
 size_t desktop_port_ram_used(void);

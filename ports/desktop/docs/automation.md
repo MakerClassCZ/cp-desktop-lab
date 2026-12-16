@@ -41,11 +41,15 @@ naming another `Host`, or a browser's preflight, is refused, so a web page canno
 
 | endpoint | does |
 |---|---|
-| `GET /api/info` | `api_version` (this table's version, 1), `version` (CircuitPython's), `machine`, board, `board_files` (a list, in order), `profile`, `heap_limit`, `sockets`, drive, process id, `boot` (new after a reset), `status`: `code.py`, `REPL`, `Done` ...; `fast_time`, `skipped_ms` |
+| `GET /api/info` | `api_version` (this table's version, 1), `version` (CircuitPython's), `machine`, board, `board_files` (a list, in order), `profile`, `heap_limit`, `sockets`, drive, process id, `boot` (new after a reset), `status`: `code.py`, `REPL`, `Done` ..., null when a program took the title away (`supervisor.status_bar.console = False`); `fast_time`, `skipped_ms`; `target` (`lab`) and `can`, the parts of this table that this run answers (`files`, `panel`, `display`, `ble` ...) |
 | `GET /api/console?since=N&wait=TEXT&timeout_ms=MS&max=BYTES` | the console's output from offset N; with `wait`, when TEXT has come (`matched`), waiting up to `timeout_ms`; `next` is where to read on; `max` caps the bytes returned (default 64 KB) |
 | `POST /api/console` | the body, as typed (Ctrl-C included) |
 | `POST /api/interrupt`, `POST /api/reload`, `POST /api/quit` | Ctrl-C; Ctrl-D (stopping code.py first); end the program |
 | `POST /api/exec` | `{"code": ..., "timeout_ms": 10000, "interrupt": false}` → `{ok, output, value, error}`; `value` is the repr of an expression, or of the code's last line when that is one |
+| `GET /api/files?path=lib&recursive=1` | a folder of the drive: `[{"path": "lib/foo.py", "dir": false, "size": 123}]`, sorted, the paths from the drive's root |
+| `GET /api/file?path=`, `PUT`, `DELETE` | a file's bytes; the body as that file, its folders made, answered with what is on the drive then (`size`, `sha256`, `matches_sent`) and `next`, where the console read on begins; deletes a file or a folder (one that is not empty needs `&recursive=1`, else 409) |
+| `PUT /api/file?path=&reload=1` | stops the program, writes the file and starts `code.py`, once; `next` is where that run's output begins |
+| `POST /api/dir?path=` | makes a folder and those above it |
 | `GET /api/state` | the panel's parts, NeoPixels, displays and gamepad buttons, as JSON; a part's fields have the names `lab.parts` gives them (`pressed`, `touched`, `on`, `value`, `color`, `level`, `rate`, `number`), and a part on a pin has `pin` (`GPIOn`) and `pin_name` (the board's name) |
 | `POST /api/panel` | panel lines, one a line (`set ENV.temperature 24.5`, `press A`, `turn ENC 2`, `send IR_RX`, `down Z`; [the verbs](board-panel.md#the-panels-lines)), applied before the answer |
 | `POST /api/i2c/model` | an I2C model in Python on the virtual bus, as lines: `name ACC`, `address 0x1d`, `channel NAME UNIT MIN MAX INITIAL DECIMALS` (up to 4, `-` for no unit) → `{"id": N}` ([Models in Python](board-panel.md#models-in-python)); the same name and address again keep its values |
@@ -82,7 +86,7 @@ query and in `exec`'s body. The Python client (`cpapi`) and the MCP server take 
 `code.py` runs it answers 409 unless `interrupt` is true. `value` is what the REPL would print
 for an expression. A running program is the debugger's (`--debug`); a program that wants to be
 watched prints, and the console stream has it. `state`, `panel` and `display` exist on the
-virtual board. After `microcontroller.reset()` the program listens on the same port with the
+virtual board, the files when the drive is a folder (409 for a FAT image). After `microcontroller.reset()` the program listens on the same port with the
 same token; a console or trace read that gives the `boot` its offset came from (`&boot=ID`), or an
 offset past the end, reads the new run from its start.
 
@@ -108,6 +112,17 @@ with Board.launch("./circuitpython", "examples/parts/CIRCUITPY") as b:
     print(p.diff(lambda x, y: 0xFF0000 if y < 10 else None))  # [(x, y, here, expected), ...]
 ```
 
+`Board.attach(url, token)` joins a program started by hand. A real board behind a
+[dev agent](https://github.com/MakerClassCZ/cp-devagent) answers the same API: attach to
+`http://HOST:8100/boards/ID/` with the agent's token, and the lines that use the console, the REPL
+and the files are the same. `info()["can"]` lists what the other end answers; what it does not have
+is a 404 that says so.
+
+`write_file(path, data, reload=True)` puts a program on the drive and starts it, and the next read
+of the console begins with its run. `run_file(source)` does that and returns what it printed up to
+its end, with why it stopped. `list_files()`, `read_file()`, `delete_file()` and `make_dir()` are the
+rest of the drive.
+
 `help(cpapi.Board)` lists every method. Those that read the console move on from where the last
 read ended: `wait(text)` and `read()` return what came since, `skip()` drops it, `follow()` also tells
 whether some was lost; `console(since=0)` returns all of it and moves nothing. `exec(code)` runs
@@ -128,7 +143,12 @@ N times in one process (Ctrl-D between), `--code FILE` runs a file of a drive di
 place of `code.py`, `--record FILE` makes a video of the run ([Recording a video](running.md#recording-a-video)), and `--board-file`, `--board`, `--display`, `--fast-time` and `--timeout` are
 as above. The exit status is 0; 1 when it did not end in time
 or the program ended; 2 after a hard fault, whose backtrace comes last; 3 when `code.py` ended in
-an exception; 4 when it reported a fail with `lab.result`; 64 for wrong arguments.
+an exception; 4 when it reported a fail with `lab.result`; 64 for wrong arguments; 69 when nothing
+answers at a URL.
+
+PROGRAM may be the URL of a program already running, or of a real board behind a dev agent, with the
+token in `CIRCUITPY_API_TOKEN`: CODE is written to its drive, over the `code.py` there, and run.
+`--wait`, `--timeout`, `--runs`, `--display`, `--png` and `--colors` work there.
 
 `--wav FILE` records the audio outputs, prints a line per recording and saves the first. After
 each run it prints the pins its objects left claimed and, from the second run on, a change of
