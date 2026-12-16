@@ -1,11 +1,12 @@
 ---
 name: 🚀 Feature Request
-about: Suggest an idea for this project
+about: A sensor, a board, an adapter or anything else the lab should have
 title: ''
 labels: 'enhancement'
 assignees: ''
 
 ---
 
-<!-- We keep adding new features and enhancements to CircuitPython 🚀
-and would love ❤ to see what new challenge you have got for us... 🙂 -->
+**What do you want to do?**
+
+**What is missing in the lab?** For a chip or a board, add a link to its CircuitPython library or product page.

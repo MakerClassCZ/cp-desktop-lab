@@ -70,7 +70,7 @@ whole.
 | the HCI host stack | `devices/ble_hci/`, `shared-bindings/_bleio/`, `supervisor/shared/bluetooth/`, `ports/raspberrypi/common-hal/_bleio/` (`cyw43_hci.c`, the Pico bridge firmware's controller) | pairing, bonding, a central, the BLE workflow on a host adapter; the fixes go upstream in parts (#11750 is in) | `test_ble.py`, `test_ble_central.py`, `test_ble_smp.py`, `test_ble_workflow.py` |
 | the web workflow | `supervisor/shared/web_workflow/` (no `strchrnul`; `mdns.Server(wifi.radio)` is the workflow's on a host network too; the listeners bind `supervisor_web_workflow_host()`, weak, "" on boards) | the workflow on the computer's network | `test_folder.py`, `test_mdns.py` |
 | LZ4 | `lib/lz4/` (vendored) | `--fast-display` frames from the Pico bridge | `test_pico_lz4.py` |
-| the repository | `.github/`, `.pre-commit-config.yaml`, `.codespell/ignore-words.txt`, `tools/ci_fetch_deps.py` | the lab's README, workflow and checks | the workflows |
+| the repository | `.github/`, `.pre-commit-config.yaml`, `.codespell/ignore-words.txt`, `tools/ci_fetch_deps.py` | the lab's README, workflow, checks and templates | the workflows |
 
 ## Build
 

@@ -1,7 +1,11 @@
+blank_issues_enabled: true
 contact_links:
-  - name: 🔗 Adafruit Forum
-    url: https://forums.adafruit.com/
-    about: Official Adafruit technical support forum. Good for getting help on getting a project working.
-  - name: 🔗 Adafruit Discord
-    url: https://adafru.it/discord
-    about: Unofficial chat with many helpful folks and normally prompt replies.
+  - name: 💬 Question
+    url: https://github.com/MakerClassCZ/cp-desktop-lab/discussions/new?category=q-a
+    about: How to do something in the lab, or not sure it is a bug.
+  - name: 📖 Getting started
+    url: https://github.com/MakerClassCZ/cp-desktop-lab/blob/desktop/ports/desktop/docs/getting-started.md
+    about: The first program, the first sensor and the libraries.
+  - name: 🔌 It goes wrong on a real board too
+    url: https://github.com/adafruit/circuitpython/issues
+    about: Then it is a bug of CircuitPython itself. Adafruit does not support the lab, so please test on a board first.

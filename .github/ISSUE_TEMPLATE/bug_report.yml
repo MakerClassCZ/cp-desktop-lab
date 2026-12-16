@@ -1,63 +1,41 @@
 name: 🐞 Bug Report
-description: Create a bug report to help us improve CircuitPython
+description: Something in CP Desktop Lab does not work, or not as on a real board
 labels:
   - bug
 body:
-  - type: markdown
-    attributes:
-      value: >-
-        Thanks for testing out CircuitPython! Now that you have encountered a
-        bug, you can file a report for it.
-  - type: textarea
-    id: firmware
-    attributes:
-      label: CircuitPython version and board name
-      description: >-
-        Include the version of CircuitPython you're running and the name of the board you're using.
-        You can find this information in the `boot_out.txt` file, as well as in the REPL.
-      placeholder: Adafruit CircuitPython 6.2.0 on 2021-03-01; Raspberry Pi Pico with rp2040
-      render: python
-    validations:
-      required: true
-  - type: textarea
-    id: code
-    attributes:
-      label: Code/REPL
-      description: Code here is automatically rendered as Python, so you don't need to include backticks.
-      placeholder: |
-        import busio, bitbangio
-        i2c = bitbangio.I2C(board.GP1, board.GP0)
-      render: python
-    validations:
-      required: true
   - type: textarea
     id: behavior
     attributes:
-      label: Behavior
-      description: What happens when you run the code above? Include error messages (if any).
-      placeholder: |
-        ```python
-        Traceback (most recent call last):
-          File "<stdin>", line 1, in <module>
-          TimeoutError: Clock stretch too long
-        ```
-        On-board led pulses red.
+      label: What happens
+      description: What you did, what you expected and what happened instead. Error messages and screenshots are welcome.
     validations:
       required: true
-  - type: textarea
-    id: description
+  - type: markdown
     attributes:
-      label: Description
-      description: Optionally, describe the bug in more detail.
+      value: The rest is optional. Fill in what you have at hand.
+  - type: textarea
+    id: version
+    attributes:
+      label: Version and computer
+      description: The first line the program prints in the terminal (also in `boot_out.txt` on the drive), and your system.
       placeholder: |
-        - Error while using i2c...
-        - Only happens when...
-        - might be related to #4291...
+        Adafruit CircuitPython 11.0.0-415-g6a0dffe500 on 2026-12-16; Windows desktop with x86_64
+        Windows 11
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: How you started the lab, or "VS Code".
+      placeholder: ./circuitpython --drive myproject --board-file boards/files/pybadge.toml
+      render: text
+  - type: textarea
+    id: code
+    attributes:
+      label: Code
+      description: A short program that shows the problem. No backticks needed.
+      render: python
   - type: textarea
     id: more-info
     attributes:
-      label: Additional information
-      description: >-
-        Optionally, add any other information like hardware connection, scope
-        output etc. If you have already done some debugging, mention it here.
-      placeholder: Removing [this](url) line resolves the issue.
+      label: Anything else
+      description: Your board file, the adapter and what is connected to it, whether it works on a real board.
