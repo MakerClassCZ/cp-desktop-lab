@@ -518,8 +518,14 @@ def measure_all(where, libraries, modules, parts=False, recurse=False):
     return rows
 
 
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(64, "%s: error: %s\n" % (self.prog, message))
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="measure.py", description=__doc__.split("\n")[0])
+    ap = Parser(prog="measure.py", description=__doc__.split("\n")[0])
     ap.add_argument(
         "module", nargs="+", help="a module's name, or its .mpy file or package folder"
     )

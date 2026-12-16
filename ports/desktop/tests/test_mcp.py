@@ -424,7 +424,7 @@ for bad in ("https://example.org/", "http://h:1/boards/", "http://u@h:1/", "http
     p = subprocess.run(
         [sys.executable, SERVER, "--attach", bad], stderr=subprocess.PIPE, timeout=15
     )
-    check("--attach %s: refused" % bad, p.returncode == 2 and b"--attach" in p.stderr, p.stderr)
+    check("--attach %s: refused" % bad, p.returncode == 64 and b"--attach" in p.stderr, p.stderr)
 
 # A server started in a folder that holds everything: the whole disk or the home folder
 for top in (os.path.abspath(os.sep), os.path.expanduser("~")):

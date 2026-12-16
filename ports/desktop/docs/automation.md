@@ -148,7 +148,30 @@ answers at a URL.
 
 PROGRAM may be the URL of a program already running, or of a real board behind a dev agent, with the
 token in `CIRCUITPY_API_TOKEN`: CODE is written to its drive, over the `code.py` there, and run.
-`--wait`, `--timeout`, `--runs`, `--display`, `--png` and `--colors` work there.
+`--wait`, `--timeout`, `--runs`, `--display`, `--png` and `--colors` work there, and `--as NAME`
+writes CODE under another name.
+
+The other commands take the URL of a program already running (or its port, on this computer) or of
+a board, with the same token:
+
+```sh
+export CIRCUITPY_API_TOKEN=secret
+./circuitpython --drive CIRCUITPY --api 8200 &
+python3 cpapi.py put 8200 lib/                      # a folder, to /lib
+python3 cpapi.py put 8200 game.py code.py --reload  # write it and start it
+python3 cpapi.py read 8200 --wait ready             # the console, up to a text
+python3 cpapi.py display 8200 screen.png
+python3 cpapi.py exec 8200 "import gc; gc.mem_free()" --interrupt
+python3 cpapi.py panel 8200 "press BUTTON"
+```
+
+`info`, `list`, `get`, `put`, `rm`, `mkdir`, `exec`, `read`, `write`, `interrupt`, `reload`,
+`display`, `state`, `panel` and `console` (a live terminal, Ctrl-] leaves) are all of them;
+`cpapi.py COMMAND --help` has the options. `read` starts at what comes from now on; for a program that
+may have ended by then, `read --since N` starts at the run: `reload` prints N, and it is `next` in the
+answer of `put --reload`. `devagent_client.py` of the dev agent has the same ones
+for its boards. The exit status is 0; 1 when it was refused, the code raised or `--wait`'s text did
+not come; 64 for wrong arguments; 69 when nothing answers.
 
 `--wav FILE` records the audio outputs, prints a line per recording and saves the first. After
 each run it prints the pins its objects left claimed and, from the second run on, a change of

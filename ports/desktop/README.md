@@ -77,6 +77,17 @@ take them from the same one. In a clone all of them are in `ports/desktop/tools/
 (`debugadapter.py` in `ports/desktop/python/`), which is the path the chapters' examples from a
 clone use.
 
+## Tools that go with it
+
+| Question | Tool |
+|---|---|
+| does a program work, without a board | CP Desktop Lab |
+| does it work on a real board: files, REPL, screen, flashing, a debug probe, over the network | [devagent](https://github.com/MakerClassCZ/cp-devagent) |
+| where the flash and RAM of a CircuitPython build go, which line a crash address is | [circsnug](https://github.com/MakerClassCZ/circsnug) |
+
+devagent answers the lab's [control API](docs/automation.md), so `cpapi.py`, its commands and the MCP
+server work on a real board as they do here. Each of the three has a skill for AI agents.
+
 ## Not yet
 
 - Native `.mpy` files (turbo): loading them needs executable memory.

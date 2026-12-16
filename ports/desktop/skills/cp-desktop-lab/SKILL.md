@@ -18,6 +18,17 @@ carries the lab's bridge firmware, not CircuitPython. Blinka has no part in it.
    `circuitpython-windows-x64.zip`, `circuitpython-linux-x86_64.tar.gz`, `circuitpython-linux-aarch64.tar.gz` or
    `circuitpython-macos-arm64.tar.gz`. Linux also needs SDL2 (`libsdl2-2.0-0`).
 
+## Is the lab the right tool
+
+| Question | Tool |
+|---|---|
+| does a program work; a library, a screen, a sensor, without a board | CP Desktop Lab |
+| does it work on this real board; flashing, a debug probe | [devagent](https://github.com/MakerClassCZ/cp-devagent), skill `cp-devagent`: the same API, `cpapi.py` and MCP server |
+| how much RAM a library's import takes on a board | the lab's `measure.py` (`docs/measuring-ram.md`) |
+| the firmware's size, why a C function is in it, which line a crash address is | [circsnug](https://github.com/MakerClassCZ/circsnug), skill `circsnug`, command `csnug` |
+
+The lab is the quickest to try on. Timing, memory limits and electrical behaviour are a real board's to show.
+
 ## Read before you answer
 
 Read the page for the task first, also when the user only asks for advice: the causes are often the lab's own, not the usual ones.

@@ -72,7 +72,9 @@ with tempfile.TemporaryDirectory() as tmp:
         timeout=120,
     )
     check(
-        "a missing --binary is refused", r.returncode == 2 and "no such file" in r.stderr, r.stderr
+        "a missing --binary is refused",
+        r.returncode == 64 and "no such file" in r.stderr,
+        r.stderr,
     )
 
 print("%d failed" % len(failed) if failed else "all passed")

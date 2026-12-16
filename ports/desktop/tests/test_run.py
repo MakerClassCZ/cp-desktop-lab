@@ -1,7 +1,7 @@
 """cpapi.py run, one run of a script from the command line: python3 test_run.py /path/to/circuitpython"""
 
 import os, subprocess, sys, tempfile
-from harness import BIN, HEADLESS, check, cpapi, picture
+from harness import BIN, HEADLESS, check, cpapi, launch, picture
 
 CPAPI = os.path.join(os.path.dirname(os.path.abspath(cpapi.__file__)), "cpapi.py")
 W = tempfile.mkdtemp()
@@ -97,4 +97,43 @@ if sys.platform.startswith("linux"):
         "a hard fault on Linux: the symbolizer's command line, the program's path and addresses",
         command and os.path.realpath(BIN) in command[0] and " 0x" in command[0],
         (command, out[-800:]),
+    )
+
+# ---- the commands for a program already running that only the lab answers ----
+
+BLINK = """import board, digitalio, time
+button = digitalio.DigitalInOut(board.BUTTON)
+button.switch_to_input(digitalio.Pull.UP)
+print("ready")
+while button.value:
+    time.sleep(0.02)
+print("pressed")
+while True:
+    time.sleep(1)
+"""
+with launch(BLINK, '[pins]\nBUTTON = "GPIO4"\n[button]\nBUTTON = "key=Z"\n') as b:
+    b.wait("ready")
+    port = b.url.rsplit(":", 1)[1].strip("/")
+
+    def command(name, *args):
+        p = subprocess.run(
+            [sys.executable, CPAPI, name, port] + list(args),
+            capture_output=True,
+            env=dict(os.environ, CIRCUITPY_API_TOKEN=b.token),
+            timeout=60,
+        )
+        return p.returncode, (p.stdout + p.stderr).decode(errors="replace")
+
+    rc, out = command("state")
+    check("state, the port in place of the URL", rc == 0 and '"BUTTON"' in out, (rc, out[-300:]))
+    rc, out = command("panel", "press BUTTON")
+    check("panel moves a part", rc == 0 and "pressed" in b.wait("pressed"), (rc, out))
+    rc, out = command("panel", "press NOTHING")
+    check("panel with a line that fails: 1, why", rc == 1 and "NOTHING" in out, (rc, out))
+    shot = os.path.join(W, "shot.png")
+    rc, out = command("display", shot)
+    check(
+        "display saves a PNG",
+        rc == 0 and open(shot, "rb").read(8) == cpapi.PNG_SIGNATURE,
+        (rc, out),
     )

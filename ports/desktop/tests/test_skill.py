@@ -52,7 +52,7 @@ check("every page of the documentation it names is there", len(named) > 8 and no
 r = subprocess.run([BIN, "--help"], capture_output=True, text=True, encoding="utf-8")
 known = set(re.findall(r"--[a-z][a-z-]+", r.stdout + r.stderr))
 tool = os.path.abspath(cpapi.__file__)
-for command in ("run", "ab", "model", "air"):
+for command in ["run", "ab", "model", "air"] + list(cpapi.COMMANDS):
     r = subprocess.run([sys.executable, tool, command, "--help"], capture_output=True, text=True)
     check("cpapi.py %s is there" % command, r.returncode == 0, r.stderr)
     known |= set(re.findall(r"--[a-z][a-z-]+", r.stdout))

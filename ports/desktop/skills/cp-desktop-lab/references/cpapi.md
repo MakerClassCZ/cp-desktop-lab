@@ -12,12 +12,24 @@ is no MCP.
 | `cpapi.py model PORT FILE` | serves a chip model to a running program |
 | `cpapi.py air PORT PORT` | puts running programs in one Bluetooth air |
 
+On a program that is already running, or a real board behind a [dev agent](https://github.com/MakerClassCZ/cp-devagent), each command
+takes its URL first (`http://HOST:8100/boards/ID/`, or just the port of a lab on this computer), with the token in `CIRCUITPY_API_TOKEN`:
+
+| Command | Does |
+|---|---|
+| `info`, `state` | the version, status and what it `can`; the virtual parts |
+| `list URL [FOLDER]`, `get URL FILE [LOCAL]`, `put URL LOCAL [REMOTE]`, `rm`, `mkdir` | the drive's files; `put` takes a folder too, and `--reload` starts `code.py` |
+| `exec URL CODE` | code in the REPL (`-` reads stdin); `--interrupt` stops a running `code.py` for it |
+| `read URL` | the console from now on, `--timeout S`; `--wait TEXT` ends at the text, with 1 when it does not come; `--since N` from a run's start: `reload` prints N, `put --reload` has it as `next` |
+| `interrupt`, `reload`, `write URL TEXT` | Ctrl-C, Ctrl-D, typing |
+| `display URL [FILE.png]`, `panel URL "press A"` | a picture of the display; a virtual part moved |
+
+`devagent_client.py` has the same commands without the URL. They end with 0; 1 refused or failed, with why on stderr; 64; 69.
+
 `run` ends with 0; 1 not in time, or the program ended; 2 a hard fault; 3 an exception in `code.py`; 4 a failed `lab.result` or playbook;
 64 wrong arguments; 69 nothing at the URL.
 
-PROGRAM can be a URL with the token in `CIRCUITPY_API_TOKEN`: a lab already running, or a real board behind a
-[dev agent](https://github.com/MakerClassCZ/cp-devagent), `http://HOST:8100/boards/ID/`. CODE then replaces the `code.py` on its drive.
-In Python that is `Board.attach(url, token)`; `info()["can"]` says what the other end has (a board: no parts, no trace).
+PROGRAM can be such a URL too. CODE then replaces the `code.py` on its drive. In Python that is `Board.attach(url, token)`; `info()["can"]` says what the other end has (a board: no parts, no trace).
 
 A **playbook** does things during a run without any Python: panel lines, `wait "TEXT"`, `sleep MS`, `expect "TEXT"`,
 `dump DISPLAY shot.ppm`. A line after a `wait` runs before the program's next statement, also with `--fast-time`, where a script would

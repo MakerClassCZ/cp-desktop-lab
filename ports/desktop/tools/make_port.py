@@ -166,8 +166,14 @@ def min_glibc(path):
     return "2.%d" % max(found) if found else ""
 
 
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(64, "%s: error: %s\n" % (self.prog, message))
+
+
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = Parser(description=__doc__.split("\n")[0])
     ap.add_argument("drive", help="the CIRCUITPY folder: code.py, lib/, settings.toml ...")
     ap.add_argument("--title", required=True, help='the name in the ports list ("CP Ship")')
     ap.add_argument(
