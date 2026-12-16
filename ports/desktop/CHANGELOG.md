@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.2.1
+
+Built on CircuitPython 11.0.0, as 1.2.0. The Pico bridge's firmware is the same as in 1.2.0.
+
+### Fixed
+
+- The virtual e-paper stayed white right of pixel 50 with `adafruit_ssd1683`, and with any driver
+  that gives `ram_width` in bytes.
+- Control API: a reload asked for before `code.py` ran could start the program again after the next
+  Ctrl-C, and an exec sent during a reload could reach the wrong run. The status is `starting` from
+  a reload to the next run, and what is asked for meanwhile waits for it.
+- Control API: after `supervisor.status_bar.console = False` an exec could be refused as
+  `program running` with nothing running.
+- `cpapi.py run --wait` with `--png` or `--colors` showed the screen before the program's frame. It
+  takes the picture once the display stands still.
+- A wrong sensor line in a board file gets an error with the line's format, an example and the whole
+  list of models, which was cut before its end.
+- `claimed()` and the trace give the pins of `board.I2C()` and `board.SPI()` their names (`SCL`,
+  `MOSI`) in place of `GPIO32` to `GPIO36`.
+
+### Added
+
+- The control API reads, writes, lists and deletes the drive's files, and one request writes a file
+  and starts `code.py` ([Controlling the program](docs/automation.md#controlling-the-program---api)).
+- `cpapi.py` has commands for a running program: `put`, `get`, `exec`, `read`, `reload`, `display`
+  and more. They, `cpapi.Board` and `cp_mcp.py --attach URL` also work with a real board behind
+  [devagent](https://github.com/MakerClassCZ/cp-devagent) 12
+  ([AI assistants](docs/ai-assistants.md#a-real-board-or-a-lab-already-running)).
+- A skill for AI agents, in every package; `python cpapi.py skill install` copies it to where the
+  agents look ([A skill for agents](docs/ai-assistants.md#a-skill-for-agents)). The MCP server sends
+  instructions too, so agents need fewer attempts.
+- `board.STEMMA_I2C()` on the FT232H, MCP2221A and MCP2222, the same bus as `board.I2C()`.
+
+### Changed
+
+- `cp_mcp.py`, `measure.py` and `make_port.py` end with status 64 for wrong arguments, as `cpapi.py`
+  does; `cpapi.py air` and `model` end with 69 when no program answers.
+
 ## 1.2.0
 
 Built on CircuitPython 11.0.0, as 1.1.0. The Pico bridge needs its new firmware (protocol version 4).
