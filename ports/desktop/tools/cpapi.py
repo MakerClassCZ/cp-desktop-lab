@@ -3249,14 +3249,51 @@ def model(argv):
     return 0
 
 
+def install_skill(src, argv, usage):
+    """skill install [DIR...]: the agent skill in src copied to where agents look for skills
+    (default Claude Code's and Codex's); skill path: where it is. The exit status."""
+    import shutil
+
+    if not os.path.isfile(os.path.join(src, "SKILL.md")):
+        print("no skill at " + src, file=sys.stderr)
+        return 1
+    if argv == ["path"]:
+        print(src)
+        return 0
+    if argv[:1] != ["install"]:
+        print(usage, file=sys.stderr)
+        return 64
+    for d in argv[1:] or ["~/.claude/skills", "~/.agents/skills"]:
+        to = os.path.join(os.path.expanduser(d), os.path.basename(src))
+        shutil.rmtree(to, ignore_errors=True)
+        shutil.copytree(src, to)
+        print("installed " + to)
+    return 0
+
+
+def skill(argv):
+    """cpapi.py skill install [DIR...]: the lab's agent skill, from beside this file (a package)
+    or the port's folder (a clone)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    places = [os.path.join(here, *up, "skills", "cp-desktop-lab") for up in ((), ("..",))]
+    src = next((p for p in places if os.path.isdir(p)), places[0])
+    return install_skill(
+        os.path.normpath(src),
+        argv,
+        "usage: python cpapi.py skill install [DIR...]   (default ~/.claude/skills and "
+        "~/.agents/skills)\n       python cpapi.py skill path",
+    )
+
+
 if __name__ == "__main__":
-    commands = {"run": run, "ab": ab, "air": air, "model": model}
+    commands = {"run": run, "ab": ab, "air": air, "model": model, "skill": skill}
     if sys.argv[1:2] == [] or sys.argv[1] not in commands:
         print(
             "usage: python cpapi.py run PROGRAM CODE [options]  (run --help)\n"
             "       python cpapi.py ab PROGRAM_A PROGRAM_B CODE [options]  (ab --help)\n"
             "       python cpapi.py air PORT PORT...  (air --help)\n"
-            "       python cpapi.py model PORT FILE  (model --help)",
+            "       python cpapi.py model PORT FILE  (model --help)\n"
+            "       python cpapi.py skill install [DIR...]",
             file=sys.stderr,
         )
         sys.exit(64)

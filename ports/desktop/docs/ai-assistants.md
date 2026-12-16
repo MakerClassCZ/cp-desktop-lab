@@ -108,8 +108,10 @@ also waits for a video), MCP `stop`.
 [Agent Skill](https://agentskills.io): what the lab is, where to get it, and a page for each task
 (running a program, virtual parts, a chip model in Python, real pins, checking a change, VS Code,
 `cpapi`, screenshots and videos); for the rest it leads to these docs. An agent reads the page it
-needs. Copy the folder to where the agent looks for skills: `~/.claude/skills/` for Claude Code, or
-`.claude/skills/` in one project. An agent without
-skills can be given its `SKILL.md` as a file to read first.
+needs. `python cpapi.py skill install` copies it to `~/.claude/skills/` (Claude Code) and
+`~/.agents/skills/` (Codex); `skill install .claude/skills` to one project. After an update of the lab
+run it again: it replaces the copy. An agent without skills can be given its `SKILL.md` as a file to
+read first. Real boards behind a dev agent have a skill of their own, in
+[cp-devagent](https://github.com/MakerClassCZ/cp-devagent).
 
 Next: [Controlling the program](automation.md)

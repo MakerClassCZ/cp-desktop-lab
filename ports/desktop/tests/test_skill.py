@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 from harness import BIN, T, board_file, check, cpapi, launch, run
 
@@ -55,6 +56,17 @@ for command in ("run", "ab", "model", "air"):
     r = subprocess.run([sys.executable, tool, command, "--help"], capture_output=True, text=True)
     check("cpapi.py %s is there" % command, r.returncode == 0, r.stderr)
     known |= set(re.findall(r"--[a-z][a-z-]+", r.stdout))
+with tempfile.TemporaryDirectory() as d:
+    r = subprocess.run(
+        [sys.executable, tool, "skill", "install", d], capture_output=True, text=True
+    )
+    there = os.path.join(d, "cp-desktop-lab", "references")
+    check(
+        "cpapi.py skill install copies it",
+        r.returncode == 0
+        and sorted(os.listdir(there)) == sorted(os.listdir(SKILL + "/references")),
+        r.stderr,
+    )
 known |= {"--path", "--auto", "--py", "--install-extension"}  # circup's and VS Code's
 known |= {"--submodules", "--init", "--depth"}  # bootstrap.sh's and git's
 for name, text in pages.items():
