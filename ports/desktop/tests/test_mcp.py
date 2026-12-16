@@ -34,13 +34,14 @@ READ_ONLY = {
 class Client:
     """The host side: one request at a time, each answer read back by its id."""
 
-    def __init__(self, args=(), cwd=T):
+    def __init__(self, args=(), cwd=T, env=None):
         self.p = subprocess.Popen(
             [sys.executable, SERVER, "--program", BIN] + list(args),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             cwd=cwd,
+            env=env,
         )
         self.lines = []
         self.stderr = []
@@ -373,8 +374,57 @@ try:
     r2 = c.call("read_file", path="code.py")
     refused("attached to a program whose drive is outside the root: no file read", r2, "root")
     check("  and nothing outside it either", "SECRET" not in text(r), r)
+
+    # --attach: one target, named by the person who starts the server; its files through the API
+    a = Client(
+        args=["--attach", outside.url], env=dict(os.environ, CIRCUITPY_API_TOKEN=outside.token)
+    )
+    r = a.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}})
+    check(
+        "--attach: instructions of its own", "nothing to launch" in r["result"]["instructions"], r
+    )
+    names = {x["name"] for x in a.request("tools/list")["result"]["tools"]}
+    check(
+        "--attach: no launch, attach or stop, the tools the target has",
+        not names & {"launch", "attach", "stop"}
+        and {"exec", "console", "write_file", "display", "state", "info"} <= names,
+        names,
+    )
+    r = a.request("tools/call", {"name": "attach", "arguments": {"url": "http://x/", "token": ""}})
+    check("--attach: the agent cannot go elsewhere", "error" in r, r)
+    a.call("write_file", path="lib/attached.py", content='WORD = "through"\n', run=False)
+    r = a.call(
+        "write_file", path="code.py", content="import attached\nprint(attached.WORD, 'http')\n"
+    )
+    check("--attach: a file written, code.py started", "runs again" in text(r), r)
+    r = a.call("console", wait="through http", timeout=10)
+    check("--attach: its output", "did not appear" not in text(r), r)
+    check("--attach: the list", "lib/attached.py  17" in text(a.call("list_files")), "")
+    check(
+        "--attach: a file read", "attached.WORD" in text(a.call("read_file", path="code.py")), ""
+    )
+    r = a.call("read_file", path="../secret.txt")
+    check("--attach: no way out of the drive", r.get("isError") and "SECRET" not in text(r), r)
+    a.p.stdin.close()
+    a.p.wait(timeout=15)
+    check("--attach: the target runs on", outside.process.poll() is None)
 finally:
     outside.close()
+a = Client(args=["--attach", "http://127.0.0.1:9/"])
+names = {x["name"] for x in a.request("tools/list")["result"]["tools"]}
+r = a.call("info")
+check(
+    "--attach with nothing there: the tools are listed, a call says why",
+    "exec" in names and r.get("isError") and "127.0.0.1:9" in text(r),
+    (names, r),
+)
+a.p.stdin.close()
+a.p.wait(timeout=15)
+for bad in ("https://example.org/", "http://h:1/boards/", "http://u@h:1/", "http://h:1/api/x"):
+    p = subprocess.run(
+        [sys.executable, SERVER, "--attach", bad], stderr=subprocess.PIPE, timeout=15
+    )
+    check("--attach %s: refused" % bad, p.returncode == 2 and b"--attach" in p.stderr, p.stderr)
 
 # A server started in a folder that holds everything: the whole disk or the home folder
 for top in (os.path.abspath(os.sep), os.path.expanduser("~")):

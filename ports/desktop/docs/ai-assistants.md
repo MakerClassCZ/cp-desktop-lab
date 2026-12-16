@@ -31,6 +31,25 @@ asks for the window. `stop`, or the server's end, quits a board it launched; one
 keeps running. Console text comes without escape sequences, at most its last 20000 characters,
 and a call waits at most 60 s. `tests/test_mcp.py` drives it as a host would.
 
+### A real board, or a lab already running
+
+With `--attach URL` the server drives one target and nothing else: a program started with `--api`,
+or a real board behind a [dev agent](https://github.com/MakerClassCZ/cp-devagent), on this computer
+or across the network. The token comes from `CIRCUITPY_API_TOKEN`:
+
+```json
+{"mcpServers": {"jam": {"command": "python3",
+  "args": ["path/to/cp_mcp.py", "--attach", "http://192.168.1.50:8100/boards/jam/"],
+  "env": {"CIRCUITPY_API_TOKEN": "SECRET"}}}}
+```
+
+The tools are the same without `launch`, `attach` and `stop`, and without those the target has no
+part for (a board has no `state` or `trace`, and a `display` only with a capture card). The files go
+over the API. One server for each board; the token and the traffic are not encrypted, so use a
+network you trust, a VPN or an SSH tunnel.
+
+### What the agent can reach
+
 What the agent can reach is set by whoever starts the server, not by the agent, because text the
 program prints, a file it reads or a BLE device's name can carry instructions to the agent:
 
@@ -41,8 +60,8 @@ program prints, a file it reads or a BLE device's name can carry instructions to
   project). A relative path is taken from the root; the drive is a folder in it, not the root
   itself. A root that is a whole disk or the home folder is refused: start the server with
   `--root` and a project folder (Claude Desktop starts servers in `/`). `code_file` and `--code`
-  must be on the drive. After `attach`, the file tools work only when the program's drive is
-  inside the root.
+  must be on the drive. After the tool `attach`, the file tools work only when a lab's drive is
+  inside the root; a dev agent's board has its files over the API.
 - `launch`'s `args` takes only: `--board`, `--neopixel`, `--ble` (`on`, `off`, `virtual` or a
   serial port), `--uart` (a serial port: `COM5`, `/dev/tty...`, `/dev/cu....`,
   `/dev/serial/by-id/...`), `--gpiochip /dev/gpiochipN`, `--spidev /dev/spidevN.M`,
@@ -54,8 +73,9 @@ program prints, a file it reads or a BLE device's name can carry instructions to
   `CIRCUITPY_FFMPEG` or the PATH of the server), `--api`, `--api-host` and `--debug` (listeners),
   `--drive` (`launch`'s `drive`), `--list-boards`, `--list-usb`, anything unknown. A board file
   with an I2C model's `model=` is refused too: it starts Python.
-- `attach` takes only `http://127.0.0.1:PORT/` or `http://localhost:PORT/`, so the token goes
-  nowhere else.
+- The tool `attach` takes only `http://127.0.0.1:PORT/` or `http://localhost:PORT/` (and
+  `/boards/ID/` there), so the token goes nowhere else. Another computer is for `--attach`, which the
+  agent cannot set.
 - The tools carry MCP annotations (protocol 2025-03-26 on): the ones that only look are
   `readOnlyHint`; `launch`, `exec`, `write`, `write_file`, `panel`, `audio` and
   `ble_erase_bonds` are `destructiveHint`. Leave those to ask before they run.

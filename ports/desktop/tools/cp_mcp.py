@@ -1,6 +1,7 @@
 """An MCP server for the CircuitPython program, over its control API (--api); standard library only.
 
     python3 cp_mcp.py [--program build-linux/circuitpython] [--root DIR]
+    CIRCUITPY_API_TOKEN=... python3 cp_mcp.py --attach http://HOST:8100/boards/ID/
 
 The host starts it and speaks JSON-RPC on stdin and stdout, a message per line. The tools launch
 the program (or attach to one already running), run code in its REPL, read and wait for the
@@ -9,6 +10,10 @@ console, move the board panel, look at the displays and read and write the drive
 The person who starts the server chooses the program (--program) and the root (--root, default
 the working directory): every path a tool takes must lie inside the root, and launch's args take
 only the options in ALLOWED_ARGS. The agent chooses neither.
+
+With --attach the server has one target for good, a program already running or a real board behind
+a dev agent (MakerClassCZ/cp-devagent), on this computer or another: the person names it, the agent
+gets no launch, attach or stop, and only the tools the target answers.
 """
 
 import argparse
@@ -180,6 +185,40 @@ Order: put code.py and lib/ into the folder CIRCUITPY in the project (your own f
 - The display shows the console once code.py ends: keep the program running to see its picture.
 - faults are failures you inject with panel, not crashes. An exception is in console; after_run tells how the run ended.
 """
+
+# The same for a target given with --attach.
+INSTRUCTIONS_ATTACHED = """These tools drive CircuitPython that is already running: a real board behind a dev agent (info: target "board"), or a running CP Desktop Lab (target "lab"). There is nothing to launch.
+
+Order: write_file the libraries (lib/...) with run false, then code.py, which starts the program; console with wait; then exec, or display if there is one, to check.
+
+- File tool paths start at the drive: "code.py". code.py there is replaced: read it first if it may matter.
+- No Adafruit library is there unless it is on the drive (list_files lib). ImportError: write the library and what it imports, from PyPI or GitHub. On a board with little memory use the .mpy files of the release for its CircuitPython version (info).
+- On a board, long code goes into a file: exec types it, which takes seconds for a few thousand characters.
+- status null in info: not known yet, after the agent started or when the program took the terminal title away.
+- A board's display is a camera's or capture card's picture: look at it, do not compare exact colours. No display tool: the board has no capture, so have the program print what it draws.
+- Firmware, the bootloader and a debug probe are not here: devagent_client.py of the dev agent has them.
+"""
+
+# The part of the API (info's can) each tool needs; ble_ tools "ble". The rest works anywhere.
+NEEDS = {
+    "exec": "exec",
+    "console": "console",
+    "write": "console",
+    "interrupt": "interrupt",
+    "reload": "reload",
+    "audio": "audio",
+    "after_run": "after-run",
+    "faults": "faults",
+    "heap": "heap",
+    "claimed": "claimed",
+    "state": "state",
+    "panel": "panel",
+    "display": "display",
+    "trace": "trace",
+    "list_files": "files",
+    "read_file": "files",
+    "write_file": "files",
+}
 
 TOOLS = [
     (
@@ -385,8 +424,11 @@ TOOLS = [
     (
         "write_file",
         "Write a text file on the drive, making its folders. code.py runs again, as on a board "
-        "when its drive changes (at the REPL too).",
-        _schema({"path": STRING, "content": STRING}, ["path", "content"]),
+        "when its drive changes (at the REPL too). run false: for each file but the last of several; "
+        "a program that runs may still start again by itself.",
+        _schema(
+            {"path": STRING, "content": STRING, "run": {"type": "boolean"}}, ["path", "content"]
+        ),
     ),
     (
         "ble_scan",
@@ -555,11 +597,12 @@ def _value(option, value, pattern):
 
 
 def loopback(url):
-    """attach's url as http://HOST:PORT/ when HOST is this computer's loopback, else ToolError:
-    the token goes nowhere else."""
+    """attach's url as http://HOST:PORT/ (or .../boards/ID/, a dev agent's board) when HOST is this
+    computer's loopback, else ToolError: the token goes nowhere else."""
     refused = ToolError(
         "attach takes only a program on this computer, http://127.0.0.1:PORT/ or "
-        "http://localhost:PORT/ (loopback), not %r" % (url,)
+        "http://localhost:PORT/ (loopback), not %r; another computer's is for the person who "
+        "starts this server (--attach URL)" % (url,)
     )
     try:
         u = urllib.parse.urlsplit(url)
@@ -571,12 +614,29 @@ def loopback(url):
         or u.hostname not in ("127.0.0.1", "localhost")
         or "@" in u.netloc
         or port is None
-        or u.path not in ("", "/")
+        or not re.fullmatch(r"/?|/boards/[^/]+/?", u.path)
         or u.query
         or u.fragment
     ):
         raise refused
-    return "http://%s:%d/" % (u.hostname, port)
+    return "http://%s:%d%s/" % (u.hostname, port, u.path.rstrip("/"))
+
+
+def target(url):
+    """--attach's url, which the person gave, as http://HOST:PORT/ or a dev agent's
+    http://HOST:PORT/boards/ID/; ValueError otherwise."""
+    u = urllib.parse.urlsplit(url)
+    path = u.path.strip("/")
+    if (
+        u.scheme != "http"
+        or not u.hostname
+        or "@" in u.netloc
+        or u.query
+        or u.fragment
+        or not re.fullmatch(r"(boards/[^/]+)?", path)
+    ):
+        raise ValueError("expected http://HOST:PORT/ or http://HOST:PORT/boards/ID/")
+    return "http://%s:%d/%s" % (u.hostname, u.port or 80, path + "/" if path else "")
 
 
 ALLOWED = "allowed in args: %s; with a path inside the server's root: %s" % (
@@ -586,8 +646,11 @@ ALLOWED = "allowed in args: %s; with a path inside the server's root: %s" % (
 
 
 class Server:
-    def __init__(self, program, root):
+    def __init__(self, program, root, given=None):
         self.program = program
+        self.given = given  # --attach: the url and the token of the one target
+        self.can = None  # what that target answers, once it was asked
+        self.http_files = False  # the drive is reached through the API, not on this computer
         self.root = os.path.realpath(root)
         self.version = VERSIONS[-1]  # the protocol's, as initialize settled it
         self.board = None
@@ -717,7 +780,43 @@ class Server:
             % (status, "\nIts last messages:\n" + last if last else "")
         )
 
+    def _join(self):
+        """Attaches to --attach's target, when that is not done yet; ToolError when it does not answer."""
+        if self.given is None or self.board is not None:
+            return
+        url, token = self.given
+        b = cpapi.Board.attach(url, token)
+        b.retry = 0
+        self.board = b
+        try:
+            self.can = set(self._api(b.info).get("can") or [])
+            b.skip()
+        except ToolError as e:
+            self.board = None
+            raise ToolError("the board at %s: %s" % (url, e))
+        self.http_files = True
+
+    def _tools(self):
+        """The tools to offer: with --attach those its target has, all but launching while it does
+        not answer."""
+        if self.given is None:
+            return TOOLS
+        try:
+            self._join()
+        except ToolError:
+            pass
+        return [
+            x
+            for x in TOOLS
+            if x[0] not in ("launch", "attach", "stop")
+            and (
+                self.can is None
+                or ("ble" if x[0].startswith("ble_") else NEEDS.get(x[0])) in self.can | {None}
+            )
+        ]
+
     def _need(self, alive=True):
+        self._join()
         if self.board is None:
             raise ToolError("no board: launch one first (or attach to a running one)")
         if alive and self._ended():
@@ -751,6 +850,7 @@ class Server:
         self.board = None
         self.peer = None
         self.drive = None
+        self.http_files = False
 
     def _close_air(self):
         if self.air is not None:
@@ -843,6 +943,9 @@ class Server:
             self.board = None
             raise
         self.drive = info.get("drive")
+        # A lab's drive is a folder of this computer, so the root decides about it; a board's is the
+        # agent's to guard.
+        self.http_files = info.get("target") == "board"
         return json.dumps(info, indent=1)
 
     def t_stop(self):
@@ -1022,6 +1125,18 @@ class Server:
         return root, full
 
     def t_list_files(self, path=""):
+        self._need(alive=False)
+        if self.http_files:
+            hidden = re.compile(r"(^|/)\.[^/]*/")
+            lines = []
+            for e in self._api(self.board.list_files, path or "", True):
+                if hidden.search(e["path"] + ("/" if e["dir"] else "")):
+                    continue
+                if len(lines) > 1000:
+                    lines.append("[more not shown]")
+                    break
+                lines.append(e["path"] + "/" if e["dir"] else "%s  %d" % (e["path"], e["size"]))
+            return "\n".join(lines) or "(empty)"
         root, top = self._path(path or ".")
         if not os.path.isdir(top):
             raise ToolError("%s is not a folder on the drive" % path)
@@ -1043,32 +1158,44 @@ class Server:
         return "\n".join(lines) or "(empty)"
 
     def t_read_file(self, path):
-        _, full = self._path(path)
-        if not os.path.isfile(full):
-            raise ToolError("no file %s on the drive" % path)
-        size = os.path.getsize(full)
+        self._need(alive=False)
+        if self.http_files:
+            data = self._api(self.board.read_file, path)
+            size = len(data)
+        else:
+            _, full = self._path(path)
+            if not os.path.isfile(full):
+                raise ToolError("no file %s on the drive" % path)
+            size = os.path.getsize(full)
+            data = open(full, "rb").read() if size <= MAX_FILE else b""
         if size > MAX_FILE:
             raise ToolError("%s is %d bytes, more than this reads" % (path, size))
-        data = open(full, "rb").read()
         try:
             return data.decode("utf-8")
         except UnicodeDecodeError:
             raise ToolError("%s is not text (%d bytes)" % (path, size))
 
-    def t_write_file(self, path, content):
+    def t_write_file(self, path, content, run=True):
+        self._need(alive=False)
+        size = len(content.encode("utf-8"))
+        if self.http_files:
+            self._api(self.board.write_file, path, content, reload=bool(run), interrupt=True)
+            return "wrote %s (%d bytes)" % (path, size) + ("; code.py runs again" if run else "")
         _, full = self._path(path)
         if os.path.isdir(full):
             raise ToolError("%s is a folder" % path)
         os.makedirs(os.path.dirname(full), exist_ok=True)
         with open(full, "wb") as f:
             f.write(content.encode("utf-8"))
-        done = "wrote %s (%d bytes)" % (path, len(content.encode("utf-8")))
+        done = "wrote %s (%d bytes)" % (path, size)
         if self.board is None or self._ended():
             return done
         # A console wait after this sees the new run only, not what came before.
         self._skip_console()
         # The drive reloads code.py by itself, except at the REPL, as on a board.
         if self._api(self.board.info).get("status") == "REPL":
+            if not run:
+                return done
             self._api(self.board.reload)
         return done + "; code.py runs again"
 
@@ -1292,14 +1419,14 @@ class Server:
                     "protocolVersion": self.version,
                     "capabilities": {"tools": {}},
                     "serverInfo": {"name": "cp-desktop-lab", "version": str(cpapi.API_VERSION)},
-                    "instructions": INSTRUCTIONS,
+                    "instructions": INSTRUCTIONS if self.given is None else INSTRUCTIONS_ATTACHED,
                 },
             )
         if method == "ping":
             return _result(mid, {})
         if method == "tools/list":
             tools = []
-            for n, d, s in TOOLS:
+            for n, d, s in self._tools():
                 tool = {
                     "name": n,
                     "description": d + (UNTRUSTED if n in UNTRUSTED_OUT else ""),
@@ -1311,7 +1438,8 @@ class Server:
             return _result(mid, {"tools": tools})
         if method == "tools/call":
             name = params.get("name")
-            if name not in {t[0] for t in TOOLS}:
+            hidden = ("launch", "attach", "stop") if self.given else ()
+            if name in hidden or name not in {t[0] for t in TOOLS}:
                 return _error(mid, -32602, "no tool %s" % name)
             return _result(mid, self.call(name, params.get("arguments")))
         return _error(mid, -32601, "no method %s" % method)
@@ -1376,10 +1504,22 @@ def main():
         help="the folder every path a tool takes must be inside (default: the working "
         "directory; not a whole disk or the home folder)",
     )
+    ap.add_argument(
+        "--attach",
+        metavar="URL",
+        help="drive this and nothing else: a program running with --api, or a real board behind a "
+        "dev agent, http://HOST:8100/boards/ID/; the token comes from CIRCUITPY_API_TOKEN",
+    )
     a = ap.parse_args()
     if not os.path.isdir(a.root):
         ap.error("--root %s is not a folder" % a.root)
-    server = Server(program_path(a.program), a.root)
+    given = None
+    if a.attach:
+        try:
+            given = (target(a.attach), os.environ.get("CIRCUITPY_API_TOKEN", ""))
+        except ValueError as e:
+            ap.error("--attach %s: %s" % (a.attach, e))
+    server = Server(program_path(a.program), a.root, given)
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     out = sys.stdout.buffer
